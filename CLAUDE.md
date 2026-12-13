@@ -92,7 +92,9 @@ generator deliberately: `cd api && uv run python -m app.game.fixture`.
   sent to the server. Hidden stays hidden on the results too: the score is then only the large
   one in the middle of the page. Under a pointer, or with keyboard focus, the words turn over
   (150 ms, about the horizontal axis) to say what a press would do: "Hide" or "Show". Both
-  sides share one cell, so nothing beside them moves. A click leaves typing focus in the answer
+  sides share one cell, so nothing beside them moves. Which side shows is its opacity, switched
+  as the turn passes edge-on; do not use `backface-visibility` for it, which Firefox does not
+  apply to the words inside (both sides showed at once). A click leaves typing focus in the answer
   field (`preventDefault` on `mousedown`, so a phone's keyboard stays up); a press from the
   keyboard hands it back. Classic mode's screens have no such switches and always show both.
 - **Classic mode** (a checkbox in the settings window, labelled "Yadu mode" there, kept in `localStorage` under its own key,

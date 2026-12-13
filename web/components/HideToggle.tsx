@@ -20,7 +20,11 @@ function EyeIcon({ off }: { off: boolean }) {
   );
 }
 
-const FACE = "col-start-1 row-start-1 backface-hidden";
+// The two sides of the words. Which one shows is its opacity, not the browser's hiding of an
+// element's back (`backface-visibility`): Firefox draws the front's words through the other
+// side, upside down. The switch is made at once, 20 ms into the turn, which is when it is
+// edge-on: where `--ease` passes half-way over the turn's 150 ms.
+const FACE = "col-start-1 row-start-1 transition-opacity duration-0 delay-[20ms] motion-reduce:transition-none";
 
 /** A figure in the game's top bar (the score, the clock) that a press hides and another press
  *  shows again: an eye, then the figure, which is the children (the caller writes "Hidden" in
@@ -36,6 +40,7 @@ export function HideToggle({ name, hidden, onToggle, end = false, children }: { 
   // press is seen to have done something. Turning over again waits for the pointer to leave
   // and return.
   const [pressed, setPressed] = useState(false);
+  const turns = !pressed;
   return (
     <button
       type="button"
@@ -55,16 +60,20 @@ export function HideToggle({ name, hidden, onToggle, end = false, children }: { 
       <EyeIcon off={hidden} />
       <span className="perspective-[12rem]">
         {/* Both sides share one cell, so it is as wide as the wider of them and nothing beside
-            it moves as it turns. */}
+            it moves as it turns. The far side is written upside down, to read the right way
+            up once the cell has turned over. */}
         <span
           className={cn(
-            "grid transition-transform duration-150 transform-3d motion-reduce:transition-none",
+            "grid transition-transform duration-150 motion-reduce:transition-none",
             end ? "justify-items-end" : "justify-items-start",
-            !pressed && "group-hover:rotate-x-180 group-focus-visible:rotate-x-180",
+            turns && "group-hover:rotate-x-180 group-focus-visible:rotate-x-180",
           )}
         >
-          <span className={FACE}>{children}</span>
-          <span className={cn(FACE, "rotate-x-180")} aria-hidden="true">
+          <span className={cn(FACE, turns && "group-hover:opacity-0 group-focus-visible:opacity-0")}>{children}</span>
+          <span
+            className={cn(FACE, "-scale-y-100 opacity-0", turns && "group-hover:opacity-100 group-focus-visible:opacity-100")}
+            aria-hidden="true"
+          >
             {hidden ? "Show" : "Hide"}
           </span>
         </span>
