@@ -2,24 +2,9 @@
 
 import { useState } from "react";
 import { Avatar as AvatarRoot, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { avatarColour, initialsOf } from "@/lib/avatar";
 import type { UserBrief } from "@/lib/types";
 import { cn } from "@/lib/utils";
-
-// Muted backgrounds for the initials fallback; picked by a hash of the username
-// so a user always gets the same colour.
-const COLORS = ["#5b7c99", "#7a6c9c", "#5f8f7b", "#a0705c", "#8a7f52", "#6b8791", "#96687f", "#6f7f5a"];
-
-function hashOf(text: string): number {
-  let hash = 0;
-  for (let i = 0; i < text.length; i++) hash = (hash * 31 + text.charCodeAt(i)) >>> 0;
-  return hash;
-}
-
-function initialsOf(user: Pick<UserBrief, "username" | "display_name">): string {
-  const words = (user.display_name ?? "").trim().split(/\s+/).filter(Boolean);
-  if (words.length >= 2) return (words[0][0] + words[words.length - 1][0]).toUpperCase();
-  return (words[0] ?? user.username).slice(0, 2).toUpperCase();
-}
 
 type Props = { user: UserBrief; size?: number; className?: string };
 
@@ -53,7 +38,7 @@ export function Avatar({ user, size = 32, className }: Props) {
           }}
         />
       )}
-      <AvatarFallback delay={url ? FALLBACK_DELAY : 0} style={{ backgroundColor: COLORS[hashOf(user.username.toLowerCase()) % COLORS.length] }}>
+      <AvatarFallback delay={url ? FALLBACK_DELAY : 0} style={{ backgroundColor: avatarColour(user.username) }}>
         {initialsOf(user)}
       </AvatarFallback>
     </AvatarRoot>

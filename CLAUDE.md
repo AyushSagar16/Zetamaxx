@@ -33,6 +33,8 @@ push to `main`, and a failure blocks the deploy.
     (queued saves and guest claims), `dates`, `types` (API response shapes), `admin` (the admin
     table's order and totals)
   - `content/`: the legal pages' text, as markdown (see "Footer and legal pages").
+  - `scripts/brand.mjs`: draws the site's link card and the icons from the mark; `lib/og.tsx` draws
+    a player's and a group invite's (see "The mark and the link cards").
 - `shared/fixtures/problems.json`: the generator contract between the two apps (see below).
 - `.github/workflows/deploy.yml`, `docker-compose.yml`, `scripts/{deploy,rollback,backup}.sh`:
   the deploy pipeline. The three scripts run on the server, from `/opt/zetamaxx`.
@@ -453,6 +455,43 @@ own source now: edit them there. The app's composites sit outside that folder
 - Adding a primitive: `npx shadcn@latest add <name>` in `web/`, then restyle it to these rules
   (the CLI writes shadcn's colour names, lucide icons and `import { cn } from "cn"`) and undo
   whatever it changed in `globals.css`, `layout.tsx` and the Recharts version.
+
+**The mark and the link cards:** the mark is a z inside a clock's ring that is running down (it
+starts at twelve with 72% of its time left; the spent part is the same ring, faint), in the
+accent, on no tile. The drawing is written out in four places that must agree:
+`components/Logo.tsx`, `app/icon.svg`, `scripts/brand.mjs` and `lib/og.tsx`.
+- A link card is the picture a chat shows for a link to the site. There are three, all 1200×630
+  on the page's grey, in the app's font.
+- **The site's** (`app/opengraph-image.png`, every page that has none of its own): the mark, the
+  name, one line on what the site is and a problem half answered. `scripts/brand.mjs`
+  (`node scripts/brand.mjs` in `web/`; Playwright's WebKit and the network, for the font) draws
+  it, with `app/apple-icon.png` and `app/favicon.ico`; run it again after changing the mark,
+  the accent or the card's words, and commit what it writes.
+- **A player's** (`app/u/[username]/opengraph-image.tsx`, for every page of a profile) and **a
+  group invite's** (`app/join/[code]/opengraph-image.tsx`) are drawn on each request by
+  `ImageResponse` (`lib/og.tsx`, the layout they share): the site's mark and name over the
+  subject on the left, and on the right one panel with a line to each figure. A player's has
+  their picture (the initials when it cannot be fetched in time), username, games played, the
+  scores of their last ranked games as a line, and their record, recent average and streak. An
+  invite's has the group's letter, name, size, streak and record: no member, and nobody as the
+  sender, since the link does not say who sent it. An address that names nobody gets the site's
+  mark and name alone.
+- Those two ask the API as a signed-out visitor would (so never a full name), from the web
+  server: `API_URL` must be set where the server runs, not only at build (`web/Dockerfile`).
+  They are kept for ten minutes (`Cache-Control`), since the figures change.
+  A player's picture is fetched by the server too: only from an `https` address, within 2.5
+  seconds and under 4 MB, or the initials stand in.
+- `ImageResponse` knows only a part of CSS: an element with more than one child must be a flex
+  container (a string made of text and a `{value}` is two children: use one template string),
+  and its only fonts are the files in `web/assets/fonts` (Inter, with its licence).
+- What a chat writes beside a card is the page's `openGraph` title and description. A page
+  that sets them spreads `SITE_CARD` (`lib/site.ts`) in, because its `openGraph` replaces the
+  root layout's whole. A profile's comes from `generateMetadata` in its layout, which reads the
+  username.
+- A route whose metadata depends on its address (both of those) renders `<RequestTime />`
+  (`components/RequestTime.tsx`), which draws nothing: without it Next reports "URL data in
+  `generateMetadata()`" in development. `metadataBase` in `app/layout.tsx` is the site's public
+  address, which a card's address is built from (in development Next uses localhost instead).
 
 The game screen must stay instant: state in refs, one render tick, the answer advances on the
 keystroke that completes it with no Enter key. Opening `/` starts nothing: the page waits

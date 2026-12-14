@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/card";
 import { FlameIcon } from "@/components/ui/icons";
 import { displayName } from "@/components/UserLink";
 import { ApiError, api, errorMessage } from "@/lib/api";
-import { groupAddress } from "@/lib/groups";
+import { groupAddress, monogram } from "@/lib/groups";
 import { useMe } from "@/lib/hooks";
 import type { GroupSummary, InvitePreview } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -23,14 +23,6 @@ import { cn } from "@/lib/utils";
  *  narrower than the card on each side, on purpose: a solid shape beside a white one with a
  *  faint edge still reads as the larger at equal widths. */
 const JOIN = cn(buttonVariants({ variant: "primary", size: "md" }), "mx-px h-11 w-[calc(100%-2px)] rounded-card");
-
-/** A group's mark is the first letter of its name: the whole character, where it is made of
- *  several (an emoji, a letter with its accent). */
-function monogram(name: string) {
-  const trimmed = name.trim();
-  const first = typeof Intl.Segmenter === "function" ? new Intl.Segmenter().segment(trimmed)[Symbol.iterator]().next().value?.segment : [...trimmed][0];
-  return (first ?? "").toUpperCase();
-}
 
 /** The page's frame: one narrow column between the header and the footer, a little above the
  *  middle (more room is kept under it than over it): dead centre reads as too low. */

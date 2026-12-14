@@ -1,0 +1,277 @@
+// The link cards that are drawn on request: a player's (app/u/[username]/opengraph-image.tsx)
+// and a group invite's (app/join/[code]/opengraph-image.tsx). The site's own card is a picture
+// made ahead of time (app/opengraph-image.png, scripts/brand.mjs); these follow its look.
+//
+// `ImageResponse` lays out a small part of CSS: every element with more than one child must be
+// a flex container, and the only fonts are the ones handed to it (assets/fonts).
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { ReactNode } from "react";
+import { ImageResponse } from "next/og";
+
+export const CARD_SIZE = { width: 1200, height: 630 };
+
+// The palette of globals.css, which a card cannot read.
+const BG = "#fafafa";
+const SURFACE = "#ffffff";
+const TEXT = "#111111";
+const MUTED = "#6b6b6b";
+const BORDER = "#e5e5e5";
+export const ACCENT = "#3e6bbd";
+
+const API_URL = process.env.API_URL ?? "http://localhost:8000";
+
+/** What the API says, as a signed-out visitor would be told it; null when it says no, or nothing
+ *  in time. */
+export async function apiGet<T>(path: string): Promise<T | null> {
+  try {
+    const response = await fetch(`${API_URL}/api${path}`, { signal: AbortSignal.timeout(4000), cache: "no-store" });
+    return response.ok ? ((await response.json()) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The most a picture may weigh: one this heavy is not an avatar. */
+const PICTURE_LIMIT = 4 * 1024 * 1024;
+
+/** A picture from somewhere else, as a `data:` address the card can draw without fetching
+ *  anything itself; null when it cannot be had quickly, is too heavy or is of a kind the card
+ *  cannot draw. Only `https` addresses are fetched: this runs on the server, with an address
+ *  that came out of the database. */
+export async function picture(address: string | null): Promise<string | null> {
+  if (!address) return null;
+  try {
+    const url = new URL(address);
+    if (url.protocol !== "https:") return null;
+    // Clerk's pictures can be asked for at a size; the badge is 144px, drawn at up to twice that.
+    if (url.hostname === "img.clerk.com") url.searchParams.set("width", "288");
+    const response = await fetch(url, { signal: AbortSignal.timeout(2500), headers: { Accept: "image/png,image/jpeg" } });
+    const type = response.headers.get("content-type")?.split(";")[0] ?? "";
+    if (!response.ok || !["image/png", "image/jpeg"].includes(type)) return null;
+    if (Number(response.headers.get("content-length") ?? 0) > PICTURE_LIMIT) return null;
+    const bytes = Buffer.from(await response.arrayBuffer());
+    return bytes.length > PICTURE_LIMIT ? null : `data:${type};base64,${bytes.toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
+const FONTS = [
+  ["Inter-Regular.ttf", 400],
+  ["Inter-Medium.ttf", 500],
+  ["Inter-SemiBold.ttf", 600],
+] as const;
+
+let fonts: Promise<{ name: string; data: Buffer; weight: 400 | 500 | 600; style: "normal" }[]> | undefined;
+
+function loadFonts() {
+  fonts ??= Promise.all(
+    FONTS.map(async ([file, weight]) => ({
+      name: "Inter",
+      data: await readFile(join(process.cwd(), "assets/fonts", file)),
+      weight,
+      style: "normal" as const,
+    })),
+  ).catch((error) => {
+    // Not kept: the next card tries again.
+    fonts = undefined;
+    throw error;
+  });
+  return fonts;
+}
+
+/** The mark (components/Logo.tsx). The ring is 77.9 long, of which 72% is left. */
+function Mark({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="2 2 28 28" fill="none" stroke={ACCENT} strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="16" cy="16" r="12.4" strokeWidth="3.2" strokeOpacity=".25" />
+      <circle cx="16" cy="16" r="12.4" strokeWidth="3.2" strokeDasharray="56.1 77.9" transform="rotate(-90 16 16)" />
+      <path d="M11.6 11.6h8.8l-8.8 8.8h8.8" strokeWidth="2.7" />
+    </svg>
+  );
+}
+
+/** A name set as large as its length allows in the left column: on one line up to 18
+ *  characters, and on two after that (a group's name may be 40 long). */
+function nameSize(name: string): number {
+  return name.length <= 9 ? 84 : name.length <= 13 ? 64 : name.length <= 18 ? 48 : 44;
+}
+
+export type Figure = { label: string; value: string };
+
+type Subject = {
+  /** What stands for the subject: a `RoundBadge` or a `LetterBadge`. */
+  badge: ReactNode;
+  /** A grey line over the name, when the name alone does not say what the card is. */
+  lead?: string;
+  name: string;
+  /** A grey line under the name. */
+  note?: string;
+  /** The lines of the panel: a label and its figure. */
+  figures: Figure[];
+  /** Scores in the order played, drawn as a line over the figures when there are two or more. */
+  scores?: number[];
+};
+
+const CHART = { width: 424, height: 112 };
+
+/** The scores as a line, like the profile's progress chart: the accent, a faint fill under it
+ *  and a dot on the latest. */
+function ScoreLine({ scores }: { scores: number[] }) {
+  const { width, height } = CHART;
+  const low = Math.min(...scores);
+  const span = Math.max(...scores) - low;
+  // Room is kept for the line's own thickness and for the dot at its end. Scores that are all
+  // the same make a level line half way up.
+  const level = (score: number) => (span === 0 ? 0.5 : (score - low) / span);
+  const points = scores.map((score, i) => [10 + (i * (width - 20)) / (scores.length - 1), height - 10 - level(score) * (height - 24)]);
+  const line = points.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("");
+  const [endX, endY] = points[points.length - 1];
+  return (
+    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
+      <path d={`${line}L${endX} ${height}L10 ${height}Z`} fill={ACCENT} fillOpacity=".09" />
+      <path d={line} fill="none" stroke={ACCENT} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={endX} cy={endY} r="8" fill={ACCENT} stroke={SURFACE} strokeWidth="4" />
+    </svg>
+  );
+}
+
+/** A card about a player or a group. On the left the site's mark and name over the subject's
+ *  badge and name; on the right one panel of figures, a line to each as in the app's lists,
+ *  under the line of scores when there is one. The type is large because a chat may show the
+ *  card 300px wide, and the foot of the card is left clear: X lays the link's title over the
+ *  bottom left corner. */
+export async function subjectCard({ badge, lead, name, note, figures, scores = [] }: Subject) {
+  const charted = scores.length >= 2;
+  return render(
+    <div style={{ display: "flex", gap: 48, width: "100%", height: "100%", padding: "56px 72px 88px" }}>
+      <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", flex: 1, minWidth: 0 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <Mark size={52} />
+          <div style={{ fontSize: 36, fontWeight: 600, letterSpacing: "-0.03em" }}>zetamaxx</div>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column" }}>
+          {badge}
+          {lead && <div style={{ fontSize: 33, color: MUTED, marginTop: 26 }}>{lead}</div>}
+          <div
+            style={{
+              display: "block",
+              marginTop: lead ? 2 : 24,
+              fontSize: nameSize(name),
+              fontWeight: 600,
+              letterSpacing: "-0.035em",
+              lineHeight: 1.15,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              wordBreak: "break-word",
+              lineClamp: name.length <= 18 ? 1 : 2,
+            }}
+          >
+            {name}
+          </div>
+          {note && <div style={{ fontSize: 33, color: MUTED, marginTop: 4 }}>{note}</div>}
+        </div>
+      </div>
+      <div
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          alignSelf: "flex-end",
+          width: 488,
+          padding: charted ? "24px 30px 4px" : "4px 30px",
+          background: SURFACE,
+          border: `2px solid ${BORDER}`,
+          borderRadius: 24,
+        }}
+      >
+        {charted && (
+          <div style={{ display: "flex", flexDirection: "column", paddingBottom: 18 }}>
+            <div style={{ fontSize: 29, color: MUTED, marginBottom: 12 }}>{`Last ${scores.length} ranked games`}</div>
+            <ScoreLine scores={scores} />
+          </div>
+        )}
+        {figures.map(({ label, value }, i) => (
+          <div
+            key={label}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              height: charted ? 84 : 104,
+              borderTop: charted || i > 0 ? `2px solid ${BORDER}` : "none",
+            }}
+          >
+            <div style={{ fontSize: 34, color: MUTED }}>{label}</div>
+            <div style={{ fontSize: 46, fontWeight: 600, letterSpacing: "-0.02em" }}>{value}</div>
+          </div>
+        ))}
+      </div>
+    </div>,
+  );
+}
+
+/** The card for an address that names nobody (no such player, a dead invite): the site's alone. */
+export async function siteCard() {
+  return render(
+    <div style={{ display: "flex", alignItems: "center", gap: 76, width: "100%", height: "100%", padding: "0 100px" }}>
+      <Mark size={336} />
+      <div style={{ display: "flex", flexDirection: "column" }}>
+        <div style={{ fontSize: 112, fontWeight: 600, letterSpacing: "-0.04em", lineHeight: 1 }}>zetamaxx</div>
+        <div style={{ fontSize: 35, color: MUTED, letterSpacing: "-0.01em", marginTop: 22 }}>Mental arithmetic against the clock.</div>
+      </div>
+    </div>,
+  );
+}
+
+/** The side of a badge. */
+const BADGE = 144;
+
+/** A round badge: the picture, or the initials on their colour when there is none. */
+export function RoundBadge({ src, initials, colour }: { src: string | null; initials: string; colour: string }) {
+  const circle = { width: BADGE, height: BADGE, borderRadius: BADGE / 2, flexShrink: 0 };
+  if (src) {
+    // eslint-disable-next-line @next/next/no-img-element -- drawn into a picture, not a page
+    return <img src={src} alt="" width={BADGE} height={BADGE} style={{ ...circle, border: `2px solid ${BORDER}`, objectFit: "cover" }} />;
+  }
+  return (
+    <div style={{ ...circle, display: "flex", alignItems: "center", justifyContent: "center", background: colour, color: SURFACE, fontSize: 54, fontWeight: 600 }}>
+      {initials}
+    </div>
+  );
+}
+
+/** A group's badge, as on its invite page: its first letter on a tile tinted with the accent. */
+export function LetterBadge({ letter }: { letter: string }) {
+  return (
+    <div
+      style={{
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+        flexShrink: 0,
+        width: BADGE,
+        height: BADGE,
+        borderRadius: 36,
+        background: "#e7edf7",
+        color: ACCENT,
+        fontSize: 68,
+        fontWeight: 600,
+      }}
+    >
+      {letter}
+    </div>
+  );
+}
+
+async function render(card: ReactNode) {
+  return new ImageResponse(
+    <div style={{ display: "flex", width: "100%", height: "100%", background: BG, color: TEXT, fontFamily: "Inter" }}>{card}</div>,
+    {
+      ...CARD_SIZE,
+      fonts: await loadFonts(),
+      // The figures change as games are played; without this the picture would be kept for a year.
+      headers: { "Cache-Control": "public, max-age=600" },
+    },
+  );
+}

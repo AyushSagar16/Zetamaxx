@@ -47,3 +47,11 @@ export function recordDays(series: GroupSeries): RecordDay[] {
     return { date, records: Object.fromEntries(records), avg: all.length ? all.reduce((sum, record) => sum + record, 0) / all.length : null };
   });
 }
+
+/** A group's mark is the first letter of its name: the whole character, where it is made of
+ *  several (an emoji, a letter with its accent). */
+export function monogram(name: string) {
+  const trimmed = name.trim();
+  const first = typeof Intl.Segmenter === "function" ? new Intl.Segmenter().segment(trimmed)[Symbol.iterator]().next().value?.segment : [...trimmed][0];
+  return (first ?? "").toUpperCase();
+}
