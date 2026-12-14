@@ -266,7 +266,7 @@ export async function siteCard() {
       <Mark size={336} />
       <div style={{ display: "flex", flexDirection: "column" }}>
         <div style={{ fontSize: 112, fontWeight: 600, letterSpacing: "-0.04em", lineHeight: 1 }}>zetamaxx</div>
-        <div style={{ fontSize: 35, color: MUTED, letterSpacing: "-0.01em", marginTop: 22 }}>Mental arithmetic against the clock.</div>
+        <div style={{ fontSize: 35, color: MUTED, letterSpacing: "-0.01em", marginTop: 22 }}>Mental math against the clock.</div>
       </div>
     </div>,
   );

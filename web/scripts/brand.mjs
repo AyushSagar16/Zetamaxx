@@ -25,7 +25,7 @@ const card = page(
     ${mark(336)}
     <div>
       <h1>zetamaxx</h1>
-      <p>Mental arithmetic against the clock.</p>
+      <p>Mental math against the clock.</p>
       <div class="problem">48 × 7 =<span class="answer">33<i></i></span></div>
     </div>
   </main>`,
