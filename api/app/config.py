@@ -22,6 +22,9 @@ class Settings(BaseSettings):
 
     backup_dir: Path | None = None
 
+    # The one player who may open the admin dashboard (/admin), by username; nobody when empty.
+    admin_username: str = ""
+
     @field_validator("database_path")
     @classmethod
     def _absolute(cls, v: Path) -> Path:

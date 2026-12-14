@@ -14,8 +14,9 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
 from app.db import get_session
-from app.errors import APIError
+from app.errors import APIError, not_found
 from app.models import utcnow
 from app.models.user import User
 from app.services.clerk import ClerkProfile, InvalidToken, clerk, normalize_username
@@ -103,4 +104,18 @@ async def optional_user(user: User | None = Depends(current_user)) -> User | Non
 async def require_user(user: User | None = Depends(current_user)) -> User:
     if user is None:
         raise APIError(401, "unauthorized", "Sign in to do this")
+    return user
+
+
+def is_admin(user: User) -> bool:
+    """The admin is the one player named by `ADMIN_USERNAME`. Usernames are unique whatever the case."""
+    wanted = get_settings().admin_username.strip().lower()
+    return bool(wanted) and user.username.lower() == wanted
+
+
+async def require_admin(user: User | None = Depends(current_user)) -> User:
+    """To anyone else the admin API does not exist: 404, signed in or not, worded as the 404
+    of an address that really is not there."""
+    if user is None or not is_admin(user):
+        raise not_found("Not Found")
     return user

@@ -25,6 +25,8 @@ class MeOut(UserBrief):
     timezone: str
     timezone_set: bool
     created_at: datetime
+    # Whether to show the way to the admin dashboard. The admin API checks for itself.
+    is_admin: bool = False
 
 
 class MePatch(BaseModel):

@@ -34,6 +34,15 @@ function PersonIcon() {
   );
 }
 
+/** Bars, for the admin dashboard: drawn like the icon above. */
+function BarsIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
+      <path d="M3.5 13V9M8 13V3M12.5 13V6.5" />
+    </svg>
+  );
+}
+
 /** The box of the "Sign in" link (a secondary button, 36px tall), for its placeholder. */
 const SIGN_IN = "flex h-9 items-center rounded-lg border px-3 font-medium";
 
@@ -129,6 +138,8 @@ export function Header() {
                 <UserButton appearance={accountButtonAppearance(me.username)} fallback={<AccountPlaceholder signedIn />}>
                   <UserButton.MenuItems>
                     <UserButton.Link label="Profile" labelIcon={<PersonIcon />} href={`/u/${me.username}`} />
+                    {/* For the admin only (ADMIN_USERNAME on the API); the page and its data check again. */}
+                    {me.is_admin && <UserButton.Link label="Admin dashboard" labelIcon={<BarsIcon />} href="/admin" />}
                     <UserButton.Action label="manageAccount" />
                     <UserButton.Action label="signOut" />
                   </UserButton.MenuItems>

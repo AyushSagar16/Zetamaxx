@@ -11,7 +11,7 @@ services:
     image: zetamaxx-api:${TAG}
     container_name: zetamaxx-api
     restart: unless-stopped
-    # CLERK_SECRET_KEY and ALLOWED_ORIGINS. Lives on the VPS only, never in the
+    # CLERK_SECRET_KEY, ALLOWED_ORIGINS and ADMIN_USERNAME. Lives on the VPS only, never in the
     # repo; see .env.example. deploy.sh refuses to run until the file exists.
     env_file:
       - /opt/zetamaxx/.env

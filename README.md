@@ -70,7 +70,8 @@ One-time setup:
 2. In the GitHub repository, add four Actions secrets: `DEPLOY_HOST`, `DEPLOY_USER`,
    `DEPLOY_SSH_KEY`, and `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY` (Clerk's `pk_live_…` key).
 3. On the server, create `/opt/zetamaxx/.env` with `CLERK_SECRET_KEY` (the `sk_live_…` key) and
-   `ALLOWED_ORIGINS` (the site's address, such as `https://zetamaxx.arnavm.com`).
+   `ALLOWED_ORIGINS` (the site's address, such as `https://zetamaxx.arnavm.com`). Add
+   `ADMIN_USERNAME` (a player's username) to give that one player the admin dashboard at `/admin`.
 4. Point your nginx container at `http://zetamaxx-web:3000` over the `nginx-proxy` Docker network,
    passing the `Host` and `X-Forwarded-*` headers. The app publishes no ports of its own.
 

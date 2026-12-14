@@ -22,14 +22,16 @@ push to `main`, and a failure blocks the deploy.
 ## Layout
 
 - `api/`: FastAPI on Python 3.15, managed with `uv`. SQLAlchemy 2.1 async over SQLite, Alembic.
-  - `app/routers/`: `auth` (`/api/me`), `games`, `stats`, `groups`, `friends`
+  - `app/routers/`: `auth` (`/api/me`), `games`, `stats`, `groups`, `friends`, `admin`
   - `app/services/`: `validation` (game submission), `stats`, `visibility`, `localtime`, `clerk`
   - `app/game/`: `prng`, `generator`, `settings`, `fixture` (regenerates the shared fixture)
-  - `app/auth.py`: Clerk JWT verification and the `optional_user` / `require_user` dependencies
+  - `app/auth.py`: Clerk JWT verification and the `optional_user` / `require_user` /
+    `require_admin` dependencies
 - `web/`: Next.js 16, React 19, Tailwind 4, shadcn/ui (on Base UI), TanStack Query, Recharts, Clerk.
   - `app/`: routes. `components/views/`: one client view per page. `components/charts/`: charts.
   - `lib/`: `prng`, `generator`, `engine`, `timer` (game logic), `api` (fetch wrapper), `pending`
-    (queued saves and guest claims), `dates`, `types` (API response shapes)
+    (queued saves and guest claims), `dates`, `types` (API response shapes), `admin` (the admin
+    table's order and totals)
   - `content/`: the legal pages' text, as markdown (see "Footer and legal pages").
 - `shared/fixtures/problems.json`: the generator contract between the two apps (see below).
 - `.github/workflows/deploy.yml`, `docker-compose.yml`, `scripts/{deploy,rollback,backup}.sh`:
@@ -134,7 +136,7 @@ generator deliberately: `cd api && uv run python -m app.game.fixture`.
 - Frontend: never pass a `YYYY-MM-DD` string to `new Date()` (it shifts a day in US timezones). Use
   the day-number helpers in `web/lib/dates.ts`. A calendar widget's `Date` objects are made and
   read only with `toCalendarDate` / `fromCalendarDate` there.
-- The viewer's own clock is used only on the friends page and a group's page. There, "active
+- The viewer's own clock is used only on the friends page, a group's page and the admin dashboard. There, "active
   2w ago", when a request was sent and a feed's dates and times come from UTC moments
   (`finished_at` on a game, `last_played_at` on a friend or a group's member, `requested_at` on a
   request) read in the viewer's zone (`viewerLocal`, `formatAgo` in `web/lib/format.ts`). Everything about a single
@@ -267,6 +269,35 @@ holds its invite link, who is shown a preview (below).
   are added with a search field in the card's heading, beside the range control and shaped
   like it (`charts/ChartMembers.tsx`; a hand-made list, like the friends search), and taken off
   with the cross on their chip under the chart. Colour there always means a member.
+
+**Admin dashboard** (`/admin`, `components/views/AdminView.tsx`; `api/app/routers/admin.py`): for
+one player only, the one whose username is `ADMIN_USERNAME` in `.env` (case ignored; unset means
+nobody). There is no role in the database and no way to grant one. `require_admin`
+(`api/app/auth.py`) answers 404 to anyone else, and `/api/me` carries `is_admin`, which only
+decides what the web app shows: the "Admin dashboard" line in the account menu, and the page
+itself (the "not found" page for anyone else). Nothing is shown at that address before the
+browser knows who is asking: the page has no metadata title and waits on an empty page
+(`AdminWait`), and the view sets the tab's title itself. The admin is whoever holds that
+username (it follows Clerk's), so the variable must name an account that exists.
+- Nothing on it counts the admin's own games.
+- "Daily activity" is one card of two charts (`charts/ActivityBarChart.tsx`), one bar a day
+  for every other player together, over 7, 30 or 90 days chosen once for both in the card's
+  heading (so the range plainly applies to the charts, not the players under them): "Games"
+  (ranked in the accent under custom in a lighter blue, by the stored `local_date`) and
+  "Active players" (the different players who played). The range ends on today where it is
+  latest among the players (the admin's own day does not count). Each day gets at least 8px: narrower than that (90 days on a
+  phone) a chart scrolls sideways, opened at its newest days. Sign-ups are not charted:
+  Clerk's dashboard has them.
+- The charts and the players table scroll inside `components/SideScroll.tsx`, which fades the
+  side that is out of sight.
+- "Players" lists everyone else, whoever played last first (the API's order, and the table's
+  when it opens). Every column's heading sorts by it, as in the match history: a press, then a
+  second to turn the order round, done in the browser (`sortPlayers` in `web/lib/admin.ts`). A
+  player with nothing in the sorted column (never played, no record) stays after the others
+  either way. The first line is always "All players" (`totals`: every game, those of the last
+  7 days, the best record, the latest game, and under "Joined" how many signed up in the last 7
+  times 24 hours), whatever the order under it. "Joined" is a player's sign-up date on the viewer's clock. The lifetime and 7-day counts are of every game; the
+  high score is the ranked record; "last played" is a UTC moment on the viewer's clock.
 
 **Database:**
 - SQLite with one writer: uvicorn always runs with exactly one worker, in dev and in Docker.

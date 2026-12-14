@@ -6,7 +6,8 @@ import type { GameSettings, Op } from "./settings";
 /** `display_name` is null for a player without one, and always for a signed-out viewer. */
 export type UserBrief = { username: string; display_name: string | null; avatar_url: string | null };
 
-export type Me = UserBrief & { id: string; timezone: string; timezone_set: boolean; created_at: string };
+/** `is_admin` only decides whether the way to the admin dashboard is shown; the API checks for itself. */
+export type Me = UserBrief & { id: string; timezone: string; timezone_set: boolean; created_at: string; is_admin: boolean };
 
 export type GameSummary = {
   id: string;
@@ -105,3 +106,24 @@ export type PlayerSearch = { users: UserBrief[] };
 /** A pending friend request and the moment it was sent, in UTC. */
 export type FriendRequest = { user: UserBrief; requested_at: string };
 export type Friends = { me: FriendEntry; friends: FriendEntry[]; incoming: FriendRequest[]; outgoing: FriendRequest[] };
+
+/** Ranges of the admin dashboard's chart. */
+export type AdminRange = "7d" | "30d" | "90d";
+/** One player on the admin dashboard. `games` is every game ever and `week_games` those of
+ *  the player's own last 7 days (custom games too); `pb` is the ranked
+ *  record; `last_played_at` and `created_at` (when they signed up) are UTC moments. */
+export type AdminUser = {
+  user: UserBrief;
+  games: number;
+  week_games: number;
+  pb: number | null;
+  last_played_at: string | null;
+  created_at: string;
+};
+/** Every player but the admin, whoever played last first. */
+export type AdminUsers = { users: AdminUser[] };
+/** One day for everyone but the admin together: the games played (`ranked` and `custom` add up
+ *  to `games`) and how many different players played. */
+export type AdminDay = { date: string; games: number; ranked: number; custom: number; players: number };
+/** Every day of the range is present. */
+export type AdminActivity = { range: AdminRange; days: AdminDay[] };
