@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Logo } from "./Logo";
 import { SettingsDialog } from "./SettingsDialog";
+import { ThemeToggle } from "./ThemeToggle";
 
 function GearIcon() {
   return (
@@ -128,6 +129,7 @@ export function Header() {
             {/* A dot while the next game will be a custom one. */}
             {custom && <span aria-hidden="true" className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-accent" />}
           </Button>
+          <ThemeToggle />
           <Show when="signed-in">
             <span ref={accountSlot} className={cn(ACCOUNT_GAP, "flex h-11 items-center")}>
               {/* The avatar menu is the signed-in navigation: profile, account, sign out. */}

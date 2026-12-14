@@ -31,7 +31,7 @@ const DIALOG_CLOSE =
 function DialogContent({ className, children, ...props }: DialogPrimitive.Popup.Props) {
   return (
     <DialogPrimitive.Portal data-slot="dialog-portal">
-      <DialogPrimitive.Backdrop data-slot="dialog-overlay" className="fixed inset-0 z-50 bg-black/30 transition-opacity duration-150 data-starting-style:opacity-0 data-ending-style:opacity-0 data-ending-style:duration-100 motion-reduce:transition-none" />
+      <DialogPrimitive.Backdrop data-slot="dialog-overlay" className="fixed inset-0 z-50 bg-(--scrim) transition-opacity duration-150 data-starting-style:opacity-0 data-ending-style:opacity-0 data-ending-style:duration-100 motion-reduce:transition-none" />
       <DialogPrimitive.Popup data-slot="dialog-content" className={cn(DIALOG_CONTENT, className)} {...props}>
         {children}
         <DialogPrimitive.Close data-slot="dialog-close" aria-label="Close" className={DIALOG_CLOSE}>

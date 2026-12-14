@@ -10,9 +10,9 @@ const badgeVariants = cva("", {
   variants: {
     variant: {
       // The pill that marks a personal record: white on the accent's ink.
-      default: "inline-flex items-center gap-1.5 rounded-full bg-accent-ink px-3.5 py-1.5 text-xs font-medium leading-none text-white",
+      default: "inline-flex items-center gap-1.5 rounded-full bg-action px-3.5 py-1.5 text-xs font-medium leading-none text-white",
       // A count beside a tab or a heading.
-      count: "nums inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-ink px-1.5 text-[11px] font-medium text-white",
+      count: "nums inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-action px-1.5 text-[11px] font-medium text-white",
       // A filled chip with no border, saying what something is: blue for ranked...
       tint: "inline-flex h-6 cursor-default items-center gap-1.5 rounded-md bg-accent/10 px-2 text-xs font-medium text-accent-ink",
       // ...and grey for anything else.

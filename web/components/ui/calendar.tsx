@@ -38,7 +38,7 @@ function CalendarDayButton({ className, day: _day, modifiers, ...props }: Compon
       type="button"
       className={cn(
         "nums relative flex h-9 w-full items-center justify-center rounded-md transition-colors duration-150 disabled:cursor-not-allowed sm:h-8",
-        end ? "bg-accent-ink font-medium text-white" : modifiers.range_middle ? "" : "enabled:hover:bg-border/50",
+        end ? "bg-action font-medium text-white" : modifiers.range_middle ? "" : "enabled:hover:bg-border/50",
         DEFAULTS.day,
         className,
       )}

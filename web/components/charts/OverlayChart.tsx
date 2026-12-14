@@ -17,7 +17,7 @@ type Row = RecordDay & { day: number };
 
 /** The group's own line is grey, as an average is on a profile's chart, so that colour always
  *  means a member. */
-const GROUP_AVG = "#9a9a9a";
+const GROUP_AVG = "var(--chart-grey)";
 
 /** A short piece of a line, for the tooltip and the legend. */
 function Stroke({ color }: { color: string }) {

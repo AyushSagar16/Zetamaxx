@@ -11,7 +11,6 @@ import { cn } from "@/lib/utils";
 function Toaster(props: ToasterProps) {
   return (
     <Sonner
-      theme="light"
       position="bottom-center"
       visibleToasts={3}
       duration={5000}

@@ -106,11 +106,12 @@ generator deliberately: `cd api && uv run python -m app.game.fixture`.
   score in the top corners and a band across the page, holding the problem and a boxed answer
   field on one line during a game and the score afterwards. It is not part of the game's settings, is never sent to the server and never makes a
   game custom. While it is on, `Game` sets `data-classic` on `<html>`, and `globals.css` takes
-  the header out of the page until the top edge is hovered or the header is focused (not while the settings window is open: the page under it, header included, is out of reach); it then
+  the header out of the page until the top edge is hovered, the header is focused or the account menu opened from it is up (not while the settings window is open: the page under it, header included, is out of reach); it then
   slides down from the top, over the clock and score (only where a pointer can hover; on a touch
   screen the header stays). Other pages, and the results page of a saved game, are unchanged.
   - That screen copies the owner's mockup (sizes then tuned by the owner), so the Design section
-    does not apply to it: black Helvetica on white (`font-classic`), "Seconds left: N"
+    does not apply to it: black Helvetica on white (`font-classic`), in the dark theme too
+    (see "Light and dark"), "Seconds left: N"
     and "Score: N" at 17px, 16px from the edges, a `#ddd` band 72px tall whose top is 29% of the way
     down the window, the problem at 36px and a 184×48 answer field with a 2px blue edge (`--classic-band`, `--classic-ring`). Nothing
     else is on it: no mode label and no Restart button (Escape still restarts). Unlike the normal
@@ -391,20 +392,51 @@ in CI, images shipped over SSH, then `scripts/deploy.sh` on the server starts th
 
 ## Design
 
-Light theme only, near-monochrome, one blue accent. The colours, fonts, 12px card radius and 960px
+Light and dark themes, near-monochrome, one blue accent. The colours, fonts, 12px card radius and 960px
 content width are CSS variables in `web/app/globals.css`; use those rather than new values. Numbers
 that change keep the text font with tabular digits (`.nums`); there is no mono font. Borders instead of shadows (the exceptions float over the page: chart tooltips, and the match
 history's dates window), motion under 180 ms
 on the one easing curve (`--ease`). Chart colours and line widths are in
 `web/components/charts/theme.ts`.
 
-The one blue is a dusty blue, `--accent` (`#3e6bbd`), dark enough for text and for white text over
-it (5.2:1 on white). A main button (`Button variant="primary"`: Save, Create group, Play again) is
-white on it (`--action`, `bg-action`, darker under the pointer), not black. `--accent-ink`
-(`text-accent-ink`, `bg-accent-ink`) and `--action` are both that same colour now; keep using
-`accent-ink` for blue text and for a blue fill under white text, so that the accent can be lightened
-again without losing 4.5:1 contrast. Spacing and control heights sit on a 4px grid. Keyboard shortcuts are shown as
+The one blue is a dusty blue, `--accent` (`#3e6bbd` in the light theme, 5.2:1 on white; a lighter
+step of it, `#86a8ea`, in the dark, where it is text on a dark card). A main button
+(`Button variant="primary"`: Save, Create group, Play again) is white on `--action` (`bg-action`,
+darker under the pointer), not black. `--action` is `#3e6bbd` in both themes, because the dark
+theme's accent is too light for white text: so blue text and tints are `text-accent-ink` /
+`bg-accent/10`, and **a blue fill under white text is always `bg-action`**, never `bg-accent` or
+`bg-accent-ink`. Spacing and control heights sit on a 4px grid. Keyboard shortcuts are shown as
 keycaps with `<kbd>`.
+
+**Light and dark:** the theme is `data-theme` (`light` or `dark`) on `<html>`. It is the device's
+(`prefers-color-scheme`, followed live) until the player presses the sun/moon button in the header
+(`components/ThemeToggle.tsx`, between the settings button and the account); from then on it is
+their choice, kept in `localStorage` (`zetamaxx.theme`), a matter of looks only and never sent to
+the server. A script in `<head>` (`lib/theme.ts`, `app/layout.tsx`) sets the attribute before the
+first paint. The button shows the theme the page is in (the sun in the light, the moon in the
+dark) and turns over under a pointer or keyboard focus to the other one, which is what a press
+brings: the same turn as `HideToggle`'s, with the same opacity switch instead of
+`backface-visibility`.
+- The dark palette is one block in `globals.css` (`:root[data-theme="dark"]`) that gives the same
+  variables other values. Write colours as those variables and both themes follow; a literal
+  colour, `bg-white` or `text-black` in a component is a bug in one of them (`text-white` over
+  `bg-action` or an avatar's colour is the exception). Where a class must differ, the `dark:`
+  variant follows `data-theme`, not the device.
+- **Classic mode's game page is always light**, header, footer and windows included: the dark
+  block and the `dark:` variant both stand down while `<html>` carries `data-classic` (which a
+  script in `<head>` sets before the first paint when `/` is opened with classic mode on). The
+  toggle still works there and shows the player's choice (its icons use `chosen-dark:`, which
+  is `data-theme` alone): the choice applies to every other page, and a press for dark on that
+  page says so in a toast, since nothing on it changes.
+- The server cannot know the theme, so nothing may render differently by it in React: the toggle
+  draws both icons on each side and CSS shows one.
+- Charts take their colours from variables too (`--member-N`, `--heat-N`, `--chart-grey`): each
+  theme has its own set of member colours, checked as a set against that theme's card, and the
+  heatmap's steps run away from the card's colour (darker for more in the light, lighter in the
+  dark).
+- Clerk's windows are given the app's variables (`lib/clerkAppearance.ts`), so they change with
+  the theme by themselves.
+- The link cards, the favicon and the page's theme colour are the same in both.
 
 **UI primitives are shadcn/ui** (style `base-nova`: Base UI underneath, not Radix), in
 `web/components/ui/`, each one restyled so that its default look is the app's. They are the app's
@@ -418,8 +450,8 @@ own source now: edit them there. The app's composites sit outside that folder
   (`background`, `foreground`, `card`, `popover`, `primary`, `secondary`, `muted-foreground`,
   `destructive`, `input`, `ring`) are aliases of the app's palette in `globals.css`, but the
   app's own names (`bg-bg`, `bg-surface`, `text-text`, `text-danger`, `border-border`) are what
-  the code is written in. Tailwind's radius scale is untouched (`rounded-lg` is 8px); there is no
-  `.dark` block.
+  the code is written in. Tailwind's radius scale is untouched (`rounded-lg` is 8px). There is no
+  `.dark` class: see "Light and dark" below.
 - Tailwind 4 borders default to the text colour, so a border always names its colour
   (`border border-border`).
 - Focus is the one global outline in `globals.css`. Primitives carry no `ring-*` or
@@ -515,5 +547,5 @@ over a 14px line: the length, the kind of game, and a "change settings" link.
   switch for a feature; build it or leave it out.
 - Ask before adding a feature. Prefer simple, readable code; no state library beyond TanStack Query.
 - Left out on purpose: real-time races, a daily challenge, a weak-spot drill mode, a global
-  leaderboard, Clerk webhooks, dark mode, native mobile apps.
+  leaderboard, Clerk webhooks, native mobile apps.
 - The schema has `owner` and `admin` group roles, but nothing reads them: group members are equal.

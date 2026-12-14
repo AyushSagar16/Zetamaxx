@@ -1,6 +1,6 @@
-// Makes Clerk's components match the app: light, near-monochrome, 1px borders, no shadows.
-// `variables` must be literal colours (Clerk derives shades from them); they mirror globals.css.
-// `elements` are plain CSS, so they use the app's own variables.
+// Makes Clerk's components match the app: near-monochrome, 1px borders, no shadows. Everything
+// here is the app's own variables (globals.css), so Clerk's windows change with the theme;
+// Clerk derives its shades from them with `color-mix`.
 const BORDER = "1px solid var(--border)";
 const MENU_ROW = { padding: "10px 16px", gap: "12px" };
 // Same width as the avatar above the rows, so the labels line up with the name.
@@ -8,13 +8,19 @@ const MENU_ICON = { flex: "0 0 36px" };
 
 export const clerkAppearance = {
   variables: {
-    colorPrimary: "#111111",
-    colorForeground: "#111111",
-    colorMutedForeground: "#6b6b6b",
-    colorBackground: "#ffffff",
-    // No colorBorder: Clerk draws borders at about 10% of it, so the default (black) gives the
-    // app's light grey, while a light grey here makes every outline nearly invisible.
-    colorDanger: "#b42318",
+    colorPrimary: "var(--text)",
+    colorPrimaryForeground: "var(--surface)",
+    colorForeground: "var(--text)",
+    colorMutedForeground: "var(--muted)",
+    colorBackground: "var(--surface)",
+    colorInput: "var(--surface)",
+    colorInputForeground: "var(--text)",
+    // Clerk draws borders and hover fills as a small part of these two, so they are the text
+    // colour (near black in the light, near white in the dark), not the app's border grey,
+    // which would make every outline nearly invisible.
+    colorBorder: "var(--text)",
+    colorNeutral: "var(--text)",
+    colorDanger: "var(--danger)",
     borderRadius: "10px",
     fontFamily: "var(--font-inter), ui-sans-serif, system-ui, sans-serif",
   },
@@ -59,7 +65,7 @@ export function accountButtonAppearance(username: string | undefined) {
         fontSize: "14px",
         fontWeight: 500,
         // No outline at rest; a faint fill shows it is a button on hover and while the menu is open.
-        "&:hover, &[aria-expanded='true']": { background: "rgba(0, 0, 0, 0.05)" },
+        "&:hover, &[aria-expanded='true']": { background: "color-mix(in oklab, var(--text) 6%, transparent)" },
         "&::before": username ? { content: `"${username}"`, order: 1 } : { content: "none" },
         "&::after": {
           content: '""',

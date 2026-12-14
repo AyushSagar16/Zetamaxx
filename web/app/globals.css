@@ -19,6 +19,15 @@
   }
 }
 
+/* `dark:` follows the theme the player is in (data-theme on <html>, lib/theme.ts), not the
+   device's setting; and never on classic mode's game page, which is always light. Most of the
+   app needs no such class: it is written in the variables below, which change with the theme. */
+@custom-variant dark (&:where([data-theme="dark"]:not([data-classic]), [data-theme="dark"]:not([data-classic]) *));
+
+/* `chosen-dark:` is the theme alone, classic mode's page included: for the header's switch,
+   which shows the player's choice even where the page does not follow it. */
+@custom-variant chosen-dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @custom-variant data-active {
   &:where([data-state="active"]),
   &:where([data-active]:not([data-active="false"])) {
@@ -26,7 +35,8 @@
   }
 }
 
-/* Single light theme. Every color in the app comes from these variables. */
+/* Every colour in the app comes from these variables. These are the light theme's; the dark
+   theme's are in the block after this one. */
 :root {
   --bg: #fafafa;
   --surface: #ffffff;
@@ -35,11 +45,12 @@
   --border: #e5e5e5;
   /* The one blue: a dusty blue, dark enough for text and for white text over it (5.2:1 on white, 5:1 on the page). */
   --accent: #3e6bbd;
-  /* The accent as text, or under white text. The accent itself now meets 4.5:1, so they are one. */
+  /* The accent as text. */
   --accent-ink: var(--accent);
   --danger: #b42318;
-  /* The fill of a main button (`Button variant="primary"`): the accent, under white text;
-     darker under the pointer. */
+  /* A blue fill under white text (a main button, `Button variant="primary"`, a count's badge,
+     a chosen day): the accent in the light, and still that blue in the dark, where the accent
+     itself is too light for white text. Stronger under the pointer. */
   --action: var(--accent);
   --action-hover: #345aa0;
   /* For classic mode's game and end screens only, which follow fixed mockups: the band behind the
@@ -55,7 +66,7 @@
      written against its docs land on the app's colours. Two of its names are NOT here, because
      the app already uses them for something else: `muted` is the grey text colour above (shadcn
      means a pale fill) and `accent` is the blue (shadcn means a hover fill). For those fills
-     use `bg-bg`. There is no dark theme, so no `.dark` block either. */
+     use `bg-bg`. */
   --background: var(--bg);
   --foreground: var(--text);
   --card: var(--surface);
@@ -76,6 +87,59 @@
 
   /* The radius of a control (Tailwind's own `rounded-lg`); a card's is --radius-card. */
   --radius: 0.5rem;
+
+  /* The charts (components/charts/theme.ts). The members' colours of a group's chart, in their
+     fixed order; each theme's set was checked as a set against that theme's card. */
+  --member-1: #2a78d6;
+  --member-2: #eb6834;
+  --member-3: #1baf7a;
+  --member-4: #eda100;
+  --member-5: #e87ba4;
+  --member-6: #008300;
+  --member-7: #6250d6;
+  --member-8: #e34948;
+  /* Steps of the accent's blue for "how many", from none to most: away from the card's colour. */
+  --heat-0: var(--border);
+  --heat-1: #c7d3ea;
+  --heat-2: #8ea7d6;
+  --heat-3: #3e6bbd;
+  --heat-4: #264579;
+  /* A grey line beside the coloured ones: an average. */
+  --chart-grey: #9a9a9a;
+  /* What dims the page under a window. */
+  --scrim: rgb(0 0 0 / 0.3);
+}
+
+/* The dark theme: the same names, so nothing else in the app has to know. Not while classic
+   mode's game page is up (data-classic): that screen copies a mockup, black on white, so the
+   whole page stays light there, its header, footer and windows included. */
+:root[data-theme="dark"]:not([data-classic]) {
+  --bg: #181818;
+  --surface: #1f1f1f;
+  --text: #ededed;
+  --muted: #a1a1a1;
+  --border: #323232;
+  /* A lighter step of the same blue: 6.9:1 as text on a card. Too light for white text over it,
+     so the fills under white text keep the light theme's blue (--action). */
+  --accent: #86a8ea;
+  --danger: #f97066;
+  --action: #3e6bbd;
+  --action-hover: #345aa0;
+  color-scheme: dark;
+
+  --member-1: #338ced;
+  --member-2: #e76624;
+  --member-3: #00a888;
+  --member-4: #d28e05;
+  --member-5: #e24d8b;
+  --member-6: #0aac23;
+  --member-7: #9887ef;
+  --member-8: #eb6263;
+  --heat-1: #223e73;
+  --heat-2: #2f5194;
+  --heat-3: #4f7fd6;
+  --heat-4: #a3c0f5;
+  --scrim: rgb(0 0 0 / 0.6);
 }
 
 @theme inline {
@@ -182,10 +246,17 @@
     transition: transform 150ms var(--ease);
   }
 
+  /* Also while a menu opened from it is up (the account menu: its button says so with
+     aria-expanded). The menu is drawn outside the header, so pointing at it, or focus moving
+     into it, would otherwise send the header back up from under it. */
+  /* Keyboard focus only (:focus-visible): a control that was clicked keeps focus too, and must
+     not hold the header down once the pointer has left it. */
   html[data-classic] .site-header:hover,
-  html[data-classic] .site-header:focus-within,
+  html[data-classic] .site-header:has(:focus-visible),
+  html[data-classic] .site-header:has([aria-expanded="true"]),
   html[data-classic] .site-header:hover::after,
-  html[data-classic] .site-header:focus-within::after {
+  html[data-classic] .site-header:has(:focus-visible)::after,
+  html[data-classic] .site-header:has([aria-expanded="true"])::after {
     transform: none;
   }
 }

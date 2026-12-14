@@ -70,7 +70,7 @@ function ProgressTooltip({ active, payload }: { active?: boolean; payload?: read
         <span className="text-muted">{row.valueLabel}</span>
       </p>
       <p className="nums flex items-center gap-2">
-        <span className="inline-block h-0.5 w-3 bg-[#9a9a9a]" /> <strong className="font-medium">{row.rolling_avg.toFixed(1)}</strong>
+        <span className="inline-block h-0.5 w-3 bg-(--chart-grey)" /> <strong className="font-medium">{row.rolling_avg.toFixed(1)}</strong>
         <span className="text-muted">7-game average</span>
       </p>
       {row.note && <p className="mt-1 text-muted">{row.note}</p>}
@@ -85,7 +85,7 @@ export function ProgressLegend({ perGame }: { perGame: boolean }) {
         <span className="inline-block h-0.5 w-3 bg-accent" /> {perGame ? "Each game" : "Daily best"}
       </span>
       <span className="flex items-center gap-1.5">
-        <span className="inline-block h-0.5 w-3 bg-[#9a9a9a]" /> 7-game average
+        <span className="inline-block h-0.5 w-3 bg-(--chart-grey)" /> 7-game average
       </span>
     </div>
   );
@@ -162,7 +162,7 @@ export function ProgressChart({ series }: { series: Series }) {
           <Tooltip content={<ProgressTooltip />} cursor={{ stroke: "var(--muted)", strokeWidth: 1 }} />
           <Line
             dataKey="rolling_avg"
-            stroke="#9a9a9a"
+            stroke="var(--chart-grey)"
             strokeWidth={LINE_WIDTH}
             dot={false}
             activeDot={false}
