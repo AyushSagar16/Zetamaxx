@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { PlusIcon } from "@/components/FriendButton";
 import { NewGroupDialog } from "@/components/GroupDialogs";
 import { GroupPanel, GroupSkeleton } from "@/components/GroupPanel";
-import { ErrorNote, TitledCard } from "@/components/layout";
+import { ErrorNote } from "@/components/layout";
 import { useOwnPage, useProfile } from "@/components/ProfileLayout";
 import { CARD_MIN_FILL, Skeleton } from "@/components/Skeleton";
 import { useToast } from "@/components/Toasts";
@@ -16,8 +16,15 @@ import { api, errorMessage } from "@/lib/api";
 import type { GroupSummary } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-/** The list of groups beside one group's page: a narrow column from `md`, a card above it on a phone. */
-const LAYOUT = "grid gap-4 md:grid-cols-[16rem_minmax(0,1fr)]";
+/** The list of groups beside one group's page: a narrow column from `md`, above it on a phone. */
+const LAYOUT = "grid gap-4 md:grid-cols-[14rem_minmax(0,1fr)]";
+
+/** The sidebar: no card, only a rule between it and the group. From `md` the rule is down its
+ *  right side, as tall as the group beside it; on a phone it is under the list. */
+const SIDEBAR = "border-b border-border pb-4 md:border-b-0 md:border-r md:pb-0 md:pr-4";
+
+/** Its heading, in line with the names under it (a line's own padding is 8px). */
+const SIDEBAR_TITLE = "mb-2 px-2 text-sm font-medium text-muted";
 
 /** The Groups page of a player's own profile. Anyone else who opens it (it is not linked for
  *  them) is sent to the profile's overview. */
@@ -33,13 +40,14 @@ export function ProfileGroupsView() {
 export function ProfileGroupsSkeleton() {
   return (
     <div className={LAYOUT} aria-hidden="true">
-      <TitledCard title="Groups" className="md:self-start">
-        <div className="space-y-2">
+      <div className={SIDEBAR}>
+        <h2 className={SIDEBAR_TITLE}>Groups</h2>
+        <div className="space-y-2 px-2">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="h-7" />
           ))}
         </div>
-      </TitledCard>
+      </div>
       <div className="space-y-4">
         <Skeleton className="h-9 w-48" />
         <GroupSkeleton />
@@ -117,10 +125,10 @@ function OwnGroups({ username }: { username: string }) {
 
   return (
     <div className={LAYOUT}>
-      <TitledCard title="Groups" className="md:self-start">
-        {/* The lines carry their own space, so the card's padding is drawn in round them. The last
-            line is not a group but the way to start one. */}
-        <nav aria-label="Your groups" className="-mx-2 -mb-2 -mt-1">
+      <div className={SIDEBAR}>
+        <h2 className={SIDEBAR_TITLE}>Groups</h2>
+        {/* The last line is not a group but the way to start one. */}
+        <nav aria-label="Your groups">
           <ul>
             {list.map((group) => (
               <li key={group.id}>
@@ -129,7 +137,7 @@ function OwnGroups({ username }: { username: string }) {
                   aria-current={group.id === currentId ? "true" : undefined}
                   onClick={() => group.id !== currentId && show(group.id)}
                   // The chosen one is tinted in the accent, as chosen things are elsewhere.
-                  className={cn(ROW, "justify-between text-muted hover:bg-bg hover:text-text aria-[current=true]:bg-accent/10 aria-[current=true]:font-medium aria-[current=true]:text-accent-ink")}
+                  className={cn(ROW, "justify-between text-muted hover:bg-border/40 hover:text-text aria-[current=true]:bg-accent/10 aria-[current=true]:font-medium aria-[current=true]:text-accent-ink")}
                 >
                   <span className="truncate">{group.name}</span>
                   <span className="nums shrink-0 text-xs font-normal opacity-80" title={`${group.member_count} ${group.member_count === 1 ? "member" : "members"}`}>
@@ -140,14 +148,14 @@ function OwnGroups({ username }: { username: string }) {
               </li>
             ))}
             <li>
-              <button type="button" onClick={() => setCreating(true)} aria-haspopup="dialog" className={cn(ROW, "text-muted hover:bg-bg hover:text-text")}>
+              <button type="button" onClick={() => setCreating(true)} aria-haspopup="dialog" className={cn(ROW, "text-muted hover:bg-border/40 hover:text-text")}>
                 <PlusIcon />
                 New group
               </button>
             </li>
           </ul>
         </nav>
-      </TitledCard>
+      </div>
 
       {/* min-w-0: a grid column is otherwise as wide as its longest name, and pushes past the screen. */}
       <div className="min-w-0">

@@ -245,7 +245,8 @@ holds its invite link, who is shown a preview (below).
   joining. Nobody is added by name, and there is no field
   to type a code into. "Invite" on a group copies its link and says "Link copied" for a moment;
   nothing opens. A group's link is made with it and never changes: there is no way to reset it.
-- The page: the player's groups down a sidebar (above the group on a phone), the chosen one
+- The page: the player's groups down a sidebar (above the group on a phone; not a card: a rule
+  down its right side separates it from the group, and on a phone a rule under it), the chosen one
   tinted in the accent and "New group" as the line after the last, and the chosen group beside it. Which group is in the address (`?g=`, changed with
   `pushState` like the match history); none named means the first. There is no `/groups` page.
 - "New group" opens a window that asks for a name, creates the group and then shows its link
