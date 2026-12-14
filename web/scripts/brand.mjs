@@ -40,7 +40,12 @@ const card = page(
 
 // The icon: the mark in white on the accent, to the edges (the phone rounds the corners).
 const icon = page(`<main>${mark("62%", "#fff")}</main>`, `main{height:100%;display:grid;place-items:center;background:${ACCENT}}`);
-const favicon = page(mark("100%"), `html,body{background:transparent}body{padding:3.125%}`);
+// The favicon: the mark on a white disc, so that it shows on a dark tab too. The disc reaches
+// the edges and the ring sits just inside it (app/icon.svg is the same drawing).
+const favicon = page(
+  `<main>${mark("100%")}</main>`,
+  `html,body{background:transparent}main{height:100%;padding:3.125%;border-radius:50%;background:#fff}`,
+);
 
 const browser = await webkit.launch();
 

@@ -459,6 +459,8 @@ own source now: edit them there. The app's composites sit outside that folder
 starts at twelve with 72% of its time left; the spent part is the same ring, faint), in the
 accent, on no tile. The drawing is written out in four places that must agree:
 `components/Logo.tsx`, `app/icon.svg`, `scripts/brand.mjs` and `lib/og.tsx`.
+- The favicon alone (`app/icon.svg`, `app/favicon.ico`) has a white disc behind the mark, out
+  to the icon's edges, so that it shows on a dark or unselected browser tab.
 - A link card is the picture a chat shows for a link to the site. There are three, all 1200×630
   on the page's grey, in the app's font.
 - **The site's** (`app/opengraph-image.png`, every page that has none of its own): the mark, the
