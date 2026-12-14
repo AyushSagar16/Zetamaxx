@@ -20,9 +20,9 @@ export default async function Image({ params }: { params: Promise<{ code: string
     lead: "You're invited to join",
     name: group.name,
     figures: [
-      { label: group.member_count === 1 ? "Member" : "Members", value: `${group.member_count}` },
-      { label: "Day streak", value: `${group.streak}` },
-      { label: "Group record", value: formatScore(group.record) },
+      { icon: "people", label: group.member_count === 1 ? "Member" : "Members", value: `${group.member_count}` },
+      { icon: "flame", label: "Day streak", value: `${group.streak}` },
+      { icon: "crown", label: "Group record", value: formatScore(group.record) },
     ],
   });
 }

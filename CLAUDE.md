@@ -469,7 +469,8 @@ accent, on no tile. The drawing is written out in four places that must agree:
 - **A player's** (`app/u/[username]/opengraph-image.tsx`, for every page of a profile) and **a
   group invite's** (`app/join/[code]/opengraph-image.tsx`) are drawn on each request by
   `ImageResponse` (`lib/og.tsx`, the layout they share): the site's mark and name over the
-  subject on the left, and on the right one panel with a line to each figure. A player's has
+  subject on the left, and on the right the figures, a line to each with a small picture in the
+  accent before its label and a rule between the lines. They lie on the page itself, in no box. A player's has
   their picture (the initials when it cannot be fetched in time), username, games played, the
   scores of their last ranked games as a line, and their record, recent average and streak. An
   invite's has the group's letter, name, size, streak and record: no member, and nobody as the

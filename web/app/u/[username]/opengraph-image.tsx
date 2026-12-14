@@ -23,9 +23,9 @@ export default async function Image({ params }: { params: Promise<{ username: st
     note: stats.total_games === 0 ? "No games yet" : `${stats.total_games} ${stats.total_games === 1 ? "game" : "games"} played`,
     scores: series?.per === "game" ? series.points.map((point) => point.score) : [],
     figures: [
-      { label: "Personal record", value: formatScore(stats.pb) },
-      { label: "Recent average", value: formatScore(stats.recent_avg, 1) },
-      { label: "Day streak", value: `${stats.streak}` },
+      { icon: "crown", label: "Personal record", value: formatScore(stats.pb) },
+      { icon: "bars", label: "Recent average", value: formatScore(stats.recent_avg, 1) },
+      { icon: "flame", label: "Day streak", value: `${stats.streak}` },
     ],
   });
 }

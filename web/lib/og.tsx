@@ -98,7 +98,52 @@ function nameSize(name: string): number {
   return name.length <= 9 ? 84 : name.length <= 13 ? 64 : name.length <= 18 ? 48 : 44;
 }
 
-export type Figure = { label: string; value: string };
+/** The small pictures beside a figure's label, in the accent. The crown and the flame are the
+ *  app's own (components/BestBadge.tsx, components/ui/icons.tsx); the other three are drawn to
+ *  sit with them: solid, round-cornered, on a 16-unit square. */
+const ICONS = {
+  crown: (
+    <>
+      <path d="M1.9 4.6a.6.6 0 0 1 .98-.46L5.4 6.2l2.1-3.3a.6.6 0 0 1 1 0l2.1 3.3 2.52-2.06a.6.6 0 0 1 .98.56l-1.1 6.3a.6.6 0 0 1-.6.5H3.6a.6.6 0 0 1-.6-.5L1.9 4.7Z" />
+      <rect x="3" y="12.6" width="10" height="1.4" rx=".7" />
+    </>
+  ),
+  flame: (
+    <path
+      transform="scale(1.3333)"
+      d="M6.3.6c.3 1.9-.5 2.9-1.5 3.9C3.7 5.6 2.5 6.7 2.5 8.3A3.5 3.5 0 0 0 6 11.7a3.5 3.5 0 0 0 3.5-3.5c0-1.2-.5-2.2-1.1-3-.2.7-.6 1.2-1.1 1.5C7.6 4.6 7.4 2.3 6.3.6Z"
+    />
+  ),
+  // Three bars of a chart.
+  bars: (
+    <>
+      <rect x="1.8" y="8" width="3.4" height="6.2" rx="1" />
+      <rect x="6.3" y="2.6" width="3.4" height="11.6" rx="1" />
+      <rect x="10.8" y="5.6" width="3.4" height="8.6" rx="1" />
+    </>
+  ),
+  // Two people, the nearer one in front.
+  people: (
+    <>
+      <circle cx="5.9" cy="5" r="2.7" />
+      <path d="M.9 13.4c0-2.7 2.2-4.5 5-4.5s5 1.8 5 4.5a.7.7 0 0 1-.7.7H1.6a.7.7 0 0 1-.7-.7Z" />
+      <circle cx="11.7" cy="5.7" r="2.1" />
+      <path d="M12.3 14.1h2.3a.7.7 0 0 0 .7-.7c0-2.2-1.5-3.8-3.6-4.1a5.9 5.9 0 0 1 .9 4.1c0 .25-.1.5-.3.7Z" />
+    </>
+  ),
+  // A line going up, for the scores over time.
+  trend: <path d="M1.7 11.6 5.6 7.2l2.8 2.6 5.2-6.1" fill="none" stroke={ACCENT} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />,
+};
+
+function Icon({ name, size }: { name: keyof typeof ICONS; size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill={ACCENT}>
+      {ICONS[name]}
+    </svg>
+  );
+}
+
+export type Figure = { icon: keyof typeof ICONS; label: string; value: string };
 
 type Subject = {
   /** What stands for the subject: a `RoundBadge` or a `LetterBadge`. */
@@ -108,13 +153,13 @@ type Subject = {
   name: string;
   /** A grey line under the name. */
   note?: string;
-  /** The lines of the panel: a label and its figure. */
+  /** The lines on the right: a small picture, a label and its figure. */
   figures: Figure[];
   /** Scores in the order played, drawn as a line over the figures when there are two or more. */
   scores?: number[];
 };
 
-const CHART = { width: 424, height: 112 };
+const CHART = { width: 488, height: 112 };
 
 /** The scores as a line, like the profile's progress chart: the accent, a faint fill under it
  *  and a dot on the latest. */
@@ -132,14 +177,15 @@ function ScoreLine({ scores }: { scores: number[] }) {
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`}>
       <path d={`${line}L${endX} ${height}L10 ${height}Z`} fill={ACCENT} fillOpacity=".09" />
       <path d={line} fill="none" stroke={ACCENT} strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
-      <circle cx={endX} cy={endY} r="8" fill={ACCENT} stroke={SURFACE} strokeWidth="4" />
+      <circle cx={endX} cy={endY} r="8" fill={ACCENT} stroke={BG} strokeWidth="4" />
     </svg>
   );
 }
 
 /** A card about a player or a group. On the left the site's mark and name over the subject's
- *  badge and name; on the right one panel of figures, a line to each as in the app's lists,
- *  under the line of scores when there is one. The type is large because a chat may show the
+ *  badge and name; on the right the figures, a line to each with a rule between them as in
+ *  the app's lists, under the line of scores when there is one. They lie on the page itself,
+ *  in no box. The type is large because a chat may show the
  *  card 300px wide, and the foot of the card is left clear: X lays the link's title over the
  *  bottom left corner. */
 export async function subjectCard({ badge, lead, name, note, figures, scores = [] }: Subject) {
@@ -179,19 +225,18 @@ export async function subjectCard({ badge, lead, name, note, figures, scores = [
           flexDirection: "column",
           alignSelf: "flex-end",
           width: 488,
-          padding: charted ? "24px 30px 4px" : "4px 30px",
-          background: SURFACE,
-          border: `2px solid ${BORDER}`,
-          borderRadius: 24,
         }}
       >
         {charted && (
-          <div style={{ display: "flex", flexDirection: "column", paddingBottom: 18 }}>
-            <div style={{ fontSize: 29, color: MUTED, marginBottom: 12 }}>{`Last ${scores.length} ranked games`}</div>
+          <div style={{ display: "flex", flexDirection: "column", paddingBottom: 20 }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14 }}>
+              <Icon name="trend" size={30} />
+              <div style={{ fontSize: 29, color: MUTED }}>{`Last ${scores.length} ranked games`}</div>
+            </div>
             <ScoreLine scores={scores} />
           </div>
         )}
-        {figures.map(({ label, value }, i) => (
+        {figures.map(({ icon, label, value }, i) => (
           <div
             key={label}
             style={{
@@ -202,7 +247,10 @@ export async function subjectCard({ badge, lead, name, note, figures, scores = [
               borderTop: charted || i > 0 ? `2px solid ${BORDER}` : "none",
             }}
           >
-            <div style={{ fontSize: 34, color: MUTED }}>{label}</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+              <Icon name={icon} size={34} />
+              <div style={{ fontSize: 34, color: MUTED }}>{label}</div>
+            </div>
             <div style={{ fontSize: 46, fontWeight: 600, letterSpacing: "-0.02em" }}>{value}</div>
           </div>
         ))}
