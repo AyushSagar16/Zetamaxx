@@ -14,7 +14,7 @@ export async function generateMetadata({ params }: LayoutProps<"/u/[username]">)
     openGraph: {
       ...SITE_CARD,
       title: `${username} on Zetamaxx`,
-      description: `${username}'s record, stats and games in 120 seconds of mental arithmetic.`,
+      description: `See ${username}'s record, recent scores and every game they've played on Zetamaxx.`,
     },
   };
 }

@@ -11,7 +11,7 @@ import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
-const DESCRIPTION = "Mental arithmetic against the clock: solve as many problems as you can in 120 seconds, then track your record and compare it with friends.";
+const DESCRIPTION = "A two-minute mental math drill. Solve as many problems as you can, beat your record and see how your friends did.";
 
 // What a chat shows for a link to the site: the title and description here, over the picture in
 // app/opengraph-image.png (drawn by scripts/brand.mjs). A chat app fetches that picture itself,

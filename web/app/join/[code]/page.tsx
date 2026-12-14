@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   openGraph: {
     ...SITE_CARD,
     title: "Join a group on Zetamaxx",
-    description: "You're invited to a group: a shared leaderboard for 120 seconds of mental arithmetic.",
+    description: "Join this group on Zetamaxx and see who can solve the most problems in two minutes.",
   },
 };
 
