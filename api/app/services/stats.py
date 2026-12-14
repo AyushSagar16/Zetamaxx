@@ -19,7 +19,7 @@ RECENT_GAMES = 10
 ROLLING_WINDOW = 7
 ACTIVITY_DAYS = 365
 IMPROVEMENT_DAYS = 30
-RANGE_DAYS = {"30d": 30, "90d": 90, "1y": 365, "all": None}
+RANGE_DAYS = {"30d": 30, "90d": 90}
 # How many games the profile's per-game chart shows. The web app's range label says the same number.
 SERIES_GAMES = 25
 
@@ -75,6 +75,12 @@ async def streak(session: AsyncSession, filters: list, today: date) -> int:
     """Consecutive days with at least one game, ending today or yesterday."""
     query = select(Game.local_date).where(*filters).distinct().order_by(Game.local_date.desc())
     played = [date.fromisoformat(d) for d in (await session.execute(query.limit(3660))).scalars()]
+    return count_streak(played, today)
+
+
+def count_streak(played: list[date], today: date) -> int:
+    """The run of consecutive days at the head of `played` (distinct dates, newest first), or 0
+    when the newest is before yesterday."""
     if not played or played[0] < today - timedelta(days=1):
         return 0
     count, expected = 0, played[0]

@@ -134,9 +134,10 @@ generator deliberately: `cd api && uv run python -m app.game.fixture`.
 - Frontend: never pass a `YYYY-MM-DD` string to `new Date()` (it shifts a day in US timezones). Use
   the day-number helpers in `web/lib/dates.ts`. A calendar widget's `Date` objects are made and
   read only with `toCalendarDate` / `fromCalendarDate` there.
-- The one place the viewer's own clock is used is the friends page: "active 2w ago", when a
-  request was sent and the feed's dates and times come from the UTC moments (`finished_at` on a game, `last_played_at` on a friend, `requested_at` on a request) read in
-  the viewer's zone (`viewerLocal`, `formatAgo` in `web/lib/format.ts`). Everything about a single
+- The viewer's own clock is used only on the friends page and a group's page. There, "active
+  2w ago", when a request was sent and a feed's dates and times come from UTC moments
+  (`finished_at` on a game, `last_played_at` on a friend or a group's member, `requested_at` on a
+  request) read in the viewer's zone (`viewerLocal`, `formatAgo` in `web/lib/format.ts`). Everything about a single
   player's history still uses the stored local date and time.
 
 **What is cached belongs to the session:** when the signed-in player changes on a tab (sign-out,
@@ -149,7 +150,7 @@ username (`UserBrief.of(user, named=False)`).
 
 **Match history** (`/u/{username}/games`, `components/GameHistory.tsx`): every game, twenty to a
 numbered page (`GET /api/games` takes `page` and answers with `total`, `page`, `pages`; a page past
-the end comes back as the last one). The feeds (friends, groups) keep "more" buttons and cursors.
+the end comes back as the last one). The feeds (friends, groups) use cursors and load more as they are scrolled.
 - The card's heading has two controls: All / Ranked / Custom, and one dates button
   (`components/DateRangePicker.tsx`: `ui/popover` around `ui/calendar`, which is
   react-day-picker; its today is the player's). It opens a window with the presets beside a calendar (two months from `md`, one below;
@@ -174,12 +175,13 @@ the end comes back as the last one). The feeds (friends, groups) keep "more" but
   a list of dates. No tooltip here.
 - A ranked game whose score equals the player's record wears the crown, as in the friends' feed.
 
-**Profile and friends:** a profile is three pages under one layout (`app/u/[username]/layout.tsx`,
+**Profile and friends:** a profile is two pages, and on a player's own profile Friends and Groups as well, under one layout (`app/u/[username]/layout.tsx`,
 `components/ProfileLayout.tsx`: the header and the tabs). `/u/{username}` is the overview (tiles and
 charts), `/u/{username}/games` the match history and `/u/{username}/friends` the player's friends,
 each with its own view in `components/views/`. The friends page is on a player's own profile only:
 nobody sees anyone else's friends list (anyone else who opens that address is sent to the
-overview, a signed-out visitor before the profile has even loaded), and there is no `/friends` page. People are found by part of their username
+overview, a signed-out visitor before the profile has even loaded), and there is no `/friends` page.
+(`/u/{username}/groups` is a fourth page, also the player's own only; see "Groups".) People are found by part of their username
 (`GET /api/friends/search`, signed-in only, eight results at most) and added from the results; other
 profiles show the friend button in the header. Friendship unlocks nothing: it only fills the
 friends list and the feed of friends' ranked games.
@@ -197,7 +199,7 @@ friends list and the feed of friends' ranked games.
   compare" row under it that focuses the search field. "Recent games" is the feed, in its own
   column. No card has rules between its rows: spacing separates them.
 - The feed is every ranked game by every friend, newest first, one to a line like a player's
-  match history (`FriendFeed.tsx`): the player, the date and time on the viewer's clock, the
+  match history (`GameFeed.tsx`, which a group's recent games use too): the player, the date and time on the viewer's clock, the
   score. The time is worded as in the match history ("Today at …", "Yesterday at …", then the
   date), but today is the viewer's day here, not the friend's. Nothing is grouped or folded. The list scrolls
   inside its card and the next games arrive as its end comes near (an `IntersectionObserver` on
@@ -216,6 +218,55 @@ friends list and the feed of friends' ranked games.
   While loading, the feed's card and the games page fill the window's height
   (`SkeletonRows`, `CARD_FILL` in `Skeleton.tsx`). A game whose score matches the friend's record
   wears the crown.
+
+**Groups** (`api/app/routers/groups.py`; `components/views/ProfileGroupsView.tsx`, `GroupPanel.tsx`,
+`GroupDialogs.tsx`; helpers in `web/lib/groups.ts`): a group is a leaderboard shared by up to 50
+players. It is a fourth page of a player's own profile, `/u/{username}/groups`, guarded like the
+friends page (`useOwnPage` in `ProfileLayout.tsx` serves both). A group's data is for its members
+only: to anyone else the API answers 404, as if it did not exist. The one exception is whoever
+holds its invite link, who is shown a preview (below).
+- **Everyone in a group is equal**, as in a group chat: any member can rename it, share its
+  invite link and remove anyone, themselves included (someone removed can come back with the
+  link, which never changes; that is intended). Nobody can delete a group; the last member
+  to leave takes it with them. `groups.owner_id` only records who created it, and
+  `group_members.role` is written but never read (do not build on either without asking).
+- **The only way in is the invite link**, `/join/{code}` (the code is ten lower-case letters
+  and digits, and is never shown by itself): a page for someone who may never have seen the
+  site (`views/JoinView.tsx`), in one narrow column in the middle of the window: the group's
+  initial on a tinted tile (never a member's picture), its name, a card with its size, streak and record over the top five of its
+  leaderboard (`GET /api/invites/{code}`; usernames only for a signed-out viewer), and one
+  button in the dusty blue of every main button ("Sign up to join", with a sign-in link under it; "Join group"
+  once signed in), then a line saying what the site is. It works signed out up to the point of
+  joining. Nobody is added by name, and there is no field
+  to type a code into. "Invite" on a group copies its link and says "Link copied" for a moment;
+  nothing opens. A group's link is made with it and never changes: there is no way to reset it.
+- The page: the player's groups down a sidebar (above the group on a phone), the chosen one
+  tinted in the accent and "New group" as the line after the last, and the chosen group beside it. Which group is in the address (`?g=`, changed with
+  `pushState` like the match history); none named means the first. There is no `/groups` page.
+- "New group" opens a window that asks for a name, creates the group and then shows its link
+  with a copy button.
+- A group shows its streak as a chip beside its name (a flame and the number; tinted while the
+  streak is alive, grey at 0), two tiles (record, games in the last 7 days), the leaderboard, a
+  chart and the members' recent ranked games (the friends page's feed, `GameFeed stacked`: on
+  the viewer's clock, scrolling inside its card up to 480px tall, more arriving near its end). The leaderboard goes by record or by the best ranked
+  score of the last 7 days (a switch; ranked in the browser, `rankMembers`), and always lists
+  each member's games of the last 7 days, which counts custom games too.
+- Each other member's line ends in a three-dot menu whose one item, "Remove from group",
+  removes them at once, with no confirmation.
+  While a group loads, `GroupSkeleton` stands in for the tiles, leaderboard, chart and feed.
+- **The group streak** is days in a row on which at least one member played any game, counting
+  only games since that member joined, so it is the group's own. Days are each player's stored
+  `local_date`; "today" is the earliest today among the members, so the streak is not lost
+  while someone still has the rest of their day.
+- The chart, "Records over time" (`charts/OverlayChart.tsx`, over 30 or 90 days), plots records,
+  not daily scores: a member's line is their ranked record as it stood each day, stepping up
+  when it was beaten and level otherwise, so days nobody played leave no dip.
+  `/groups/{id}/series` gives each member's record before the range and their best of each day
+  in it; `recordDays` works out the rest. One grey line, always there, is the average of every
+  member's record; over it are up to five members in colour. It starts with the viewer; others
+  are added with a search field in the card's heading, beside the range control and shaped
+  like it (`charts/ChartMembers.tsx`; a hand-made list, like the friends search), and taken off
+  with the cross on their chip under the chart. Colour there always means a member.
 
 **Database:**
 - SQLite with one writer: uvicorn always runs with exactly one worker, in dev and in Docker.
@@ -288,8 +339,9 @@ in CI, images shipped over SSH, then `scripts/deploy.sh` on the server starts th
 
 - Read the relevant guide in `web/node_modules/next/dist/docs/` before using a Next API; this
   version differs from older ones (`web/AGENTS.md`).
-- The middleware file is `web/proxy.ts`. It redirects signed-out visitors away from `/groups`.
-  Do not move that check into a layout: it breaks Next's development validation.
+- The middleware file is `web/proxy.ts`. It answers 404 for `/join` while groups are switched
+  off and forwards `/__clerk`. No page is closed to signed-out visitors there; if one ever is,
+  do that check in the proxy, not in a layout: it breaks Next's development validation.
   There is no settings page: game settings are a window opened from the header
   (`components/SettingsDialog.tsx`), and account details are in Clerk's "Manage account" window
   under the avatar.
@@ -314,7 +366,8 @@ history's dates window), motion under 180 ms
 on the one easing curve (`--ease`). Chart colours and line widths are in
 `web/components/charts/theme.ts`.
 
-`--accent` is for graphics (the logo, chart lines, the focus ring). Blue text, and any blue fill
+A main button (`Button variant="primary"`: Save, Create group, Play again) is white on a dusty
+blue, `--action` (`bg-action`), not black and not the accent. `--accent` is for graphics (the logo, chart lines, the focus ring). Blue text, and any blue fill
 under white text, uses the darker `--accent-ink` (`text-accent-ink`, `bg-accent-ink`), which meets
 4.5:1 contrast. Spacing and control heights sit on a 4px grid. Keyboard shortcuts are shown as
 keycaps with `<kbd>`.
@@ -382,12 +435,12 @@ over a 14px line: the length, the kind of game, and a "change settings" link.
 
 ## Scope
 
-- **Switched off in the UI:** `web/lib/features.ts` has `GROUPS` (groups and invite links),
-  currently `false`. The code and the API for it are intact; the flag hides the nav link and the
-  pages (which return 404). Keep new UI for it behind the same flag. `FRIENDS` is `true`; switched
+- **Feature flags:** `web/lib/features.ts` has `GROUPS` (groups and invite links), currently
+  `true`. Switched off, it hides the profile's Groups tab and page, and `/join`
+  returns 404; the API is untouched. Keep new UI for it behind the same flag. `FRIENDS` is `true`; switched
   off, it hides the friends page and tab and the friend button. `CUSTOM_MODE` (custom games) is `true`;
   switched off, it hides the settings button and every game is the standard one.
 - Ask before adding a feature. Prefer simple, readable code; no state library beyond TanStack Query.
 - Left out on purpose: real-time races, a daily challenge, a weak-spot drill mode, a global
   leaderboard, Clerk webhooks, dark mode, native mobile apps.
-- The schema has an `admin` group role, but no endpoint assigns it yet.
+- The schema has `owner` and `admin` group roles, but nothing reads them: group members are equal.

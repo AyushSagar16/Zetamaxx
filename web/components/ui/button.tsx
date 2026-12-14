@@ -9,7 +9,8 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: "border border-text bg-text text-surface hover:bg-black",
+        // The main action of a form or a page: white on the dusty blue (`--action`).
+        primary: "border border-action bg-action text-white hover:border-action-hover hover:bg-action-hover",
         // A lighter call to action than `primary`, for one that sits beside content rather than ending
         // a form: blue text on a faint blue tint. The tint stays at 8% so the text keeps 4.5:1 on the
         // page; hovering darkens the edge instead of the fill.

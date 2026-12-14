@@ -60,28 +60,30 @@ test("sign in, play, see the game on the profile, and (when groups are on) compa
   await expect(history.getByRole("row").nth(1)).toContainText(String(scoreOne));
 
   if (!GROUPS) {
-    // Groups are switched off: no nav link, and their pages do not exist.
+    // Groups are switched off: no tab on the profile, and invite links do not open.
     await expect(one.page.getByRole("link", { name: "Groups" })).toHaveCount(0);
-    expect((await one.page.goto("/groups"))?.status()).toBe(404);
+    expect((await one.page.goto("/join/aaaaaaaaaa"))?.status()).toBe(404);
     return;
   }
 
-  // Player one creates a group and copies its invite link.
-  await one.page.goto("/groups");
-  await one.page.getByLabel("Name").fill(`E2E ${Date.now()}`);
+  // Player one creates a group from the Groups tab of their profile and copies its invite link.
+  await one.page.getByRole("link", { name: "Groups", exact: true }).click();
+  await one.page.waitForURL(`**/u/${one.username}/groups`);
+  // With no groups yet the button is there twice: as the last line of the list and in the empty page.
+  await one.page.getByRole("button", { name: "New group" }).first().click();
+  await one.page.getByLabel("Group name").fill(`E2E ${Date.now()}`);
   await one.page.getByRole("button", { name: "Create group" }).click();
-  await one.page.waitForURL(/\/groups\/[0-9a-f-]{20,}/);
   const inviteLink = await one.page.getByLabel("Invite link").inputValue();
   expect(inviteLink).toContain("/join/");
 
-  // Player two joins through the link.
+  // Player two joins through the link, and lands on the group in their own profile.
   await two.page.goto(inviteLink);
   await two.page.getByRole("button", { name: "Join group" }).click();
-  await two.page.waitForURL(/\/groups\/[0-9a-f-]{20,}/);
+  await two.page.waitForURL(new RegExp(`/u/${two.username}/groups\\?g=[0-9a-f-]{20,}`));
 
   // Both are on the leaderboard, ranked by their scores.
   await one.page.reload();
-  const rows = one.page.locator("section", { hasText: "Leaderboard" }).locator("tbody tr");
+  const rows = one.page.locator("section", { hasText: "Leaderboard" }).getByRole("listitem");
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(0)).toContainText(one.username);
   await expect(rows.nth(0)).toContainText(String(scoreOne));

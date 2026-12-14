@@ -52,7 +52,8 @@ export type Stats = {
   last_played: string | null;
 };
 
-export type RangeKey = "30d" | "90d" | "1y" | "all";
+/** Ranges of a group's chart. */
+export type RangeKey = "30d" | "90d";
 
 /** Ranges of the profile's progress chart. */
 export type ProgressRange = "games" | "30d" | "90d";
@@ -66,23 +67,35 @@ export type Series = { range: ProgressRange; from: string; to: string } & (
 );
 export type Activity = { days: { date: string; games: number }[]; total: number };
 
-export type Role = "owner" | "admin" | "member";
-export type GroupSummary = { id: string; name: string; description: string | null; my_role: Role; member_count: number };
-export type GroupMember = { user: UserBrief; role: Role; joined_at: string };
-export type GroupDetail = {
-  id: string;
-  name: string;
-  description: string | null;
-  invite_code: string;
-  my_role: Role;
-  created_at: string;
-  members: GroupMember[];
+/** One of the player's groups, for the list of them. */
+export type GroupSummary = { id: string; name: string; member_count: number };
+/** A member with the leaderboard's figures: their record and their best of the last seven days
+ *  (ranked games), how many games of any kind they played in those days, and the moment of
+ *  their last game, in UTC. */
+export type GroupMember = {
+  user: UserBrief;
+  joined_at: string;
+  pb: number | null;
+  week_best: number | null;
+  week_games: number;
+  last_played_at: string | null;
 };
-export type LeaderboardEntry = { user: UserBrief; value: number | null; games: number; rank: number | null };
-export type Leaderboard = { period: string; metric: string; since_joining: boolean; entries: LeaderboardEntry[] };
-export type GroupSeries = { range: RangeKey; members: { user: UserBrief; points: { date: string; best: number }[] }[] };
+/** `streak` is the days in a row on which at least one member played, since each joined. */
+export type GroupDetail = { id: string; name: string; invite_code: string; created_at: string; streak: number; members: GroupMember[] };
+/** What a group's chart of records is drawn from. `from` and `to` are the ends of the range.
+ *  For each member: `before`, their record as it stood when the range began (null with no ranked
+ *  game by then), and `points`, their best ranked score on each day in it they played. */
+export type GroupSeries = {
+  range: RangeKey;
+  from: string;
+  to: string;
+  members: { user: UserBrief; before: number | null; points: { date: string; best: number }[] }[];
+};
+/** What an invite link shows before joining. `top` is the head of the leaderboard, best record
+ *  first (five members at most); `record` is the best of them, null with no ranked game yet. */
 export type InvitePreview = {
-  group: { id: string; name: string; description: string | null; member_count: number; owner: UserBrief };
+  group: { id: string; name: string; member_count: number; streak: number; record: number | null };
+  top: { user: UserBrief; pb: number | null }[];
   already_member: boolean;
 };
 

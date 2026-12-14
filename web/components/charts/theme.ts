@@ -4,7 +4,8 @@ export const AXIS_TICK = { fill: "var(--muted)", fontSize: 12 };
 export const AXIS_LINE = { stroke: "var(--border)" };
 export const LINE_WIDTH = 1.5;
 
-/** Fixed per-member colours for group charts, in assignment order. The order
+/** Fixed per-member colours for group charts, in assignment order (the members chart uses the
+ *  first five). The order
  *  keeps neighbouring colours distinguishable for colour-blind readers
  *  (checked with a palette validator), so do not reorder or extend it. */
 export const MEMBER_COLORS = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"];

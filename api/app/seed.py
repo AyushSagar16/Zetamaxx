@@ -143,10 +143,10 @@ async def _ensure_member(session, group: Group, user: User, role: str = "member"
         session.add(GroupMember(group_id=group.id, user_id=user.id, role=role, joined_at=joined))
 
 
-async def _ensure_group(session, name: str, description: str, owner: User, code: str) -> Group:
+async def _ensure_group(session, name: str, owner: User, code: str) -> Group:
     group = (await session.execute(select(Group).where(Group.invite_code == code))).scalar_one_or_none()
     if group is None:
-        group = Group(name=name, description=description, owner_id=owner.id, invite_code=code)
+        group = Group(name=name, owner_id=owner.id, invite_code=code)
         session.add(group)
         await session.flush()
     return group
@@ -182,10 +182,10 @@ async def seed() -> None:
         await _ensure_friends(session, grace, linus)
         await _ensure_friends(session, margaret, ada, status="pending")
 
-        mathletes = await _ensure_group(session, "Mathletes", "Everyone. Weekly bragging rights.", ada, "mathletes0")
-        owls = await _ensure_group(session, "Night Owls", "Late sessions only.", grace, "nightowls0")
+        mathletes = await _ensure_group(session, "Mathletes", ada, "mathletes0")
+        owls = await _ensure_group(session, "Night Owls", grace, "nightowls0")
         await _ensure_member(session, mathletes, ada, "owner", days_ago=DAYS)
-        await _ensure_member(session, mathletes, grace, "admin", days_ago=50)
+        await _ensure_member(session, mathletes, grace, days_ago=50)
         await _ensure_member(session, mathletes, linus, days_ago=30)
         await _ensure_member(session, mathletes, margaret, days_ago=12)
         await _ensure_member(session, owls, grace, "owner", days_ago=40)

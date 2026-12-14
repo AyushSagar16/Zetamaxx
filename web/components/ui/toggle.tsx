@@ -16,9 +16,6 @@ const toggleVariants = cva(
           "rounded-lg px-2 text-muted hover:bg-bg hover:text-text data-pressed:bg-bg data-pressed:font-medium data-pressed:text-text data-pressed:shadow-[0_0_0_1px_var(--border)]",
         // A segment: as tall as the group lets it be, white with a hairline edge when chosen.
         segment: "rounded-md px-2.5 text-muted hover:text-text data-pressed:bg-surface data-pressed:text-text data-pressed:shadow-[0_0_0_1px_var(--border)]",
-        // A pill that switches one thing on or off (a member in a group's chart): grey on the page's
-        // fill while off, white with a border while on.
-        pill: "rounded-full border border-transparent bg-bg px-2.5 py-1 text-muted hover:text-text data-pressed:border-border data-pressed:bg-surface data-pressed:text-text",
         // One of a row of choices joined edge to edge in a single bordered box (the settings
         // window's durations, in a `ToggleGroup variant="joined"`): square but for the row's two
         // ends, the chosen one tinted blue. Its focus ring is drawn inside it, clear of its

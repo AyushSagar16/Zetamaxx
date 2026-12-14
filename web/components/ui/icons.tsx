@@ -69,3 +69,12 @@ export function DotsIcon({ className }: Props) {
     </svg>
   );
 }
+
+/** A flame: a streak. */
+export function FlameIcon({ className }: Props) {
+  return (
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M6.3.6c.3 1.9-.5 2.9-1.5 3.9C3.7 5.6 2.5 6.7 2.5 8.3A3.5 3.5 0 0 0 6 11.7a3.5 3.5 0 0 0 3.5-3.5c0-1.2-.5-2.2-1.1-3-.2.7-.6 1.2-1.1 1.5C7.6 4.6 7.4 2.3 6.3.6Z" />
+    </svg>
+  );
+}

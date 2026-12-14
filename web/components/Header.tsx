@@ -2,11 +2,10 @@
 
 import { ClerkLoading, Show, UserButton, useAuth } from "@clerk/nextjs";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { Suspense, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { forgetAccount, rememberAccount } from "@/lib/accountHint";
 import { accountButtonAppearance } from "@/lib/clerkAppearance";
-import { CUSTOM_MODE, GROUPS } from "@/lib/features";
+import { CUSTOM_MODE } from "@/lib/features";
 import { useMe } from "@/lib/hooks";
 import { useSettings } from "@/lib/prefs";
 import { isStandard } from "@/lib/settings";
@@ -91,34 +90,6 @@ function useAccountMemory(username: string | undefined) {
   return slot;
 }
 
-const NAV_LINK = "rounded-lg px-2.5 py-1.5 transition-colors duration-150 hover:text-text";
-
-function ActiveNavLink({ href, children }: { href: string; children: React.ReactNode }) {
-  const pathname = usePathname();
-  const active = pathname === href || pathname.startsWith(`${href}/`);
-  return (
-    <Link href={href} aria-current={active ? "page" : undefined} className={cn(NAV_LINK, active ? "text-text" : "text-muted")}>
-      {children}
-    </Link>
-  );
-}
-
-// Reading the current path can suspend while a dynamic route prerenders, so the
-// link renders plain first and gains its "current page" state once the path is known.
-function NavLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <Suspense
-      fallback={
-        <Link href={href} className={cn(NAV_LINK, "text-muted")}>
-          {children}
-        </Link>
-      }
-    >
-      <ActiveNavLink href={href}>{children}</ActiveNavLink>
-    </Suspense>
-  );
-}
-
 // Space before the account chip (or "Sign in"). The settings button has its own padding around
 // the icon, so next to it a small gap is enough.
 const ACCOUNT_GAP = CUSTOM_MODE ? "ml-0.5" : "ml-2";
@@ -135,9 +106,6 @@ export function Header() {
           zetamaxx
         </Link>
         <nav className="flex items-center gap-0.5 text-sm" aria-label="Main">
-          <Show when="signed-in">
-            {GROUPS && <NavLink href="/groups">Groups</NavLink>}
-          </Show>
           {CUSTOM_MODE && (
             <Button
               variant="ghost"

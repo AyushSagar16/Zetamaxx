@@ -2,7 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useParams, useSelectedLayoutSegment } from "next/navigation";
+import { useParams, useRouter, useSelectedLayoutSegment } from "next/navigation";
+import { useEffect } from "react";
 import { Avatar } from "@/components/Avatar";
 import { FriendButton, useFriends } from "@/components/FriendButton";
 import { ProfileHeaderSkeleton } from "@/components/Skeleton";
@@ -10,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { tabsListClass, tabsTriggerClass } from "@/components/ui/tabs";
 import { displayName } from "@/components/UserLink";
 import { ApiError, api, errorMessage } from "@/lib/api";
-import { FRIENDS } from "@/lib/features";
+import { FRIENDS, GROUPS } from "@/lib/features";
 import { formatLocalDateTime } from "@/lib/format";
 import { useMe } from "@/lib/hooks";
 import type { Stats } from "@/lib/types";
@@ -28,11 +29,34 @@ export function useProfile() {
   return { username, stats, isSelf, me, isLoaded, isSignedIn };
 }
 
-type Tab = "overview" | "games" | "friends";
-const TAB_LABELS: Record<Tab, string> = { overview: "Overview", games: "Games", friends: "Friends" };
+/** For a page that is on a player's own profile only (friends, groups; `on` is its feature
+ *  flag). Says whether this is that player ("own"), is not ("away": the visitor is being sent
+ *  to the profile's overview, or the player does not exist and the header says so), or is not
+ *  known yet ("wait"). */
+export function useOwnPage(on: boolean): "own" | "away" | "wait" {
+  const { username: asked, stats, isSelf, me, isLoaded, isSignedIn } = useProfile();
+  const router = useRouter();
+  const username = stats.data?.user.username;
+  const own = on && isSelf;
+  // Known to be a visitor before the profile has even loaded: signed out, or signed in as
+  // someone else. They leave at once, without a glimpse of the page's placeholder.
+  const stranger = isLoaded && (!isSignedIn || (me !== undefined && me.username.toLowerCase() !== asked.toLowerCase()));
+  // Otherwise wait for the profile and the session before deciding it is someone else's.
+  const elsewhere = !own && (stranger || (username !== undefined && isLoaded));
+  const overview = `/u/${username ?? asked}`;
+  useEffect(() => {
+    if (elsewhere) router.replace(overview);
+  }, [elsewhere, overview, router]);
+  if (own) return "own";
+  return stats.isError || elsewhere ? "away" : "wait";
+}
+
+type Tab = "overview" | "games" | "friends" | "groups";
+const TAB_LABELS: Record<Tab, string> = { overview: "Overview", games: "Games", friends: "Friends", groups: "Groups" };
 
 /** The profile's pages: /u/{username}, /u/{username}/games and, on a player's own profile,
- *  /u/{username}/friends. `requests` is the number of friend requests waiting for an answer. */
+ *  /u/{username}/friends and /u/{username}/groups. `requests` is the number of friend requests
+ *  waiting for an answer. */
 function Tabs({ username, tabs, requests }: { username: string; tabs: Tab[]; requests: number }) {
   const current = useSelectedLayoutSegment() ?? "overview";
   return (
@@ -114,7 +138,8 @@ export function ProfileHeader() {
       </div>
       <Tabs
         username={user.username}
-        tabs={ownFriends ? ["overview", "games", "friends"] : ["overview", "games"]}
+        // Friends and groups are pages of a player's own profile only.
+        tabs={["overview", "games", ...(ownFriends ? (["friends"] as const) : []), ...(GROUPS && isSelf ? (["groups"] as const) : [])]}
         requests={friends.data?.incoming.length ?? 0}
       />
     </>

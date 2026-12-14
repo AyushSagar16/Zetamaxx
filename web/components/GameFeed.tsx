@@ -39,10 +39,12 @@ function GameLine({ game, today, isRecord }: { game: GameSummary; today: string;
   );
 }
 
-/** The card of friends' ranked games: every game by every friend, newest first, one to a line,
- *  like a player's match history. `records` is each friend's record by username, to mark the
+/** The card of other players' ranked games: every game by every friend, or by every member of
+ *  a group, newest first, one to a line, like a player's match history. `path` is the feed's
+ *  API path ("/friends/feed"); `records` is each player's record by username, to mark the
  *  games that match it; `now` is the page's one reading of the clock, which decides what
- *  "today" is for every line. `className` places the card's cell in the page's grid.
+ *  "today" is for every line; `empty` is what the card says when there are no games.
+ *  `className` places the card's cell in the page's grid.
  *
  *  The list scrolls inside the card, and more games arrive as its end comes near: the page
  *  itself never grows with it. There is no scrollbar; the games fade out towards an end of the
@@ -52,13 +54,31 @@ function GameLine({ game, today, isRecord }: { game: GameSummary; today: string;
  *  neighbours and by the cell's own least height, and the card can be no taller than that.
  *  With no games to show (none yet, loading, or failed) the card is in its cell as usual and
  *  reaches the bottom of the window, whatever the height of the cards beside it. Under the
- *  other cards, on a narrow screen, the list is as tall as its games up to a fixed height. */
-export function FriendFeed({ records, now, title, className }: { records: Record<string, number | null>; now: number; title: ReactNode; className?: string }) {
+ *  other cards, on a narrow screen, the list is as tall as its games up to a fixed height.
+ *
+ *  `stacked` is for a card that has its own row at every width (a group's page): it is always
+ *  laid out the narrow screen's way, as tall as its games up to that fixed height. */
+export function GameFeed({
+  path,
+  records,
+  now,
+  title,
+  empty,
+  stacked = false,
+  className,
+}: {
+  path: string;
+  records: Record<string, number | null>;
+  now: number;
+  title: ReactNode;
+  empty: string;
+  stacked?: boolean;
+  className?: string;
+}) {
   const today = viewerLocal(new Date(now).toISOString()).slice(0, 10);
   const query = useInfiniteQuery({
-    queryKey: ["games", "/friends/feed"],
-    queryFn: ({ pageParam }) =>
-      api<Page<GameSummary>>(pageParam ? `/friends/feed?cursor=${encodeURIComponent(pageParam)}` : "/friends/feed"),
+    queryKey: ["games", path],
+    queryFn: ({ pageParam }) => api<Page<GameSummary>>(pageParam ? `${path}?cursor=${encodeURIComponent(pageParam)}` : path),
     initialPageParam: "",
     getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
@@ -108,11 +128,12 @@ export function FriendFeed({ records, now, title, className }: { records: Record
   if (!listed) {
     return (
       <div className={cn("md:self-start", className)}>
-        <TitledCard title={title} className={cn("flex flex-col", CARD_MIN_FILL)}>
+        <TitledCard title={title} className={cn("flex flex-col", !stacked && CARD_MIN_FILL)}>
           {query.isPending ? (
             // Growing from nothing, not from its own height: the card's height is only a
-            // minimum, and twenty-four placeholder rows would otherwise stretch it.
-            <SkeletonRows className="md:grow md:basis-0" />
+            // minimum, and twenty-four placeholder rows would otherwise stretch it. A stacked
+            // card has no height to fill, so it shows three rows, the rest wrapped out of sight.
+            <SkeletonRows className={stacked ? "h-34" : "md:grow md:basis-0"} />
           ) : query.isError ? (
             <ErrorNote>{errorMessage(query.error)}</ErrorNote>
           ) : (
@@ -122,7 +143,7 @@ export function FriendFeed({ records, now, title, className }: { records: Record
                 <circle cx="7.5" cy="6.5" r="2.75" />
                 <path d="M2.5 16.5c0-2.6 2.2-4.5 5-4.5s5 1.9 5 4.5M13 4.1a2.75 2.75 0 0 1 0 4.8M14.8 12.3c1.6.6 2.7 2.1 2.7 4.2" />
               </svg>
-              <p>Your friends&apos; ranked games will show up here.</p>
+              <p>{empty}</p>
             </div>
           )}
         </TitledCard>
@@ -133,8 +154,8 @@ export function FriendFeed({ records, now, title, className }: { records: Record
   return (
     // The cell is never shorter than the room down to the bottom of the window, so neither is
     // the most the card may grow to.
-    <div className={cn("md:relative", CARD_MIN_FILL, className)}>
-      <TitledCard title={title} className="flex flex-col overflow-hidden md:absolute md:inset-x-0 md:top-0 md:max-h-full">
+    <div className={cn(!stacked && "md:relative", !stacked && CARD_MIN_FILL, className)}>
+      <TitledCard title={title} className={cn("flex flex-col overflow-hidden", !stacked && "md:absolute md:inset-x-0 md:top-0 md:max-h-full")}>
         {/* The list and the two fades over its ends. It runs down to the card's own bottom edge,
             so the games go out of sight there, and is as wide as the lines' hover fill, which
             reaches 8px into the card's padding on each side. */}
@@ -144,7 +165,7 @@ export function FriendFeed({ records, now, title, className }: { records: Record
               first enough for a focus ring. Positioned: a line's text for screen readers is laid
               out against it, and would otherwise stretch the page by the height of the games
               scrolled out of sight. */}
-          <div ref={scroller} data-feed-scroll className="relative min-h-0 overflow-y-auto px-2 pt-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden max-md:max-h-120 sm:pb-3">
+          <div ref={scroller} data-feed-scroll className={cn("relative min-h-0 overflow-y-auto px-2 pt-1 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden sm:pb-3", stacked ? "max-h-120" : "max-md:max-h-120")}>
             <div ref={start} />
             <ul>
               {games.map((game) => {

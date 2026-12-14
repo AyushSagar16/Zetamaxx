@@ -32,6 +32,4 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
 export const RANGE_OPTIONS = [
   { value: "30d", label: "30 days" },
   { value: "90d", label: "90 days" },
-  { value: "1y", label: "1 year" },
-  { value: "all", label: "All" },
 ] as const;

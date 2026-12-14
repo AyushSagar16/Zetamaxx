@@ -2,12 +2,11 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Avatar } from "@/components/Avatar";
 import { CheckIcon, FriendButton, PlusIcon, useFriendActions, useFriends } from "@/components/FriendButton";
-import { FriendFeed } from "@/components/FriendFeed";
-import { useProfile } from "@/components/ProfileLayout";
+import { GameFeed } from "@/components/GameFeed";
+import { useOwnPage } from "@/components/ProfileLayout";
 import { CARD_FILL, Skeleton, SkeletonRows } from "@/components/Skeleton";
 import { ErrorNote, TitledCard } from "@/components/layout";
 import { Button } from "@/components/ui/button";
@@ -199,23 +198,10 @@ function FriendMenu({ username, busy, onRemove }: { username: string; busy: bool
 /** The Friends page of a player's own profile. Anyone else who opens it (it is not linked for
  *  them) is sent to the profile's overview. */
 export function ProfileFriendsView() {
-  const { username: asked, stats, isSelf, me, isLoaded, isSignedIn } = useProfile();
-  const router = useRouter();
-  const username = stats.data?.user.username;
-  const own = FRIENDS && isSelf;
-  // Known to be a visitor before the profile has even loaded: signed out, or signed in as
-  // someone else. They leave at once, without a glimpse of the page's placeholder.
-  const stranger = isLoaded && (!isSignedIn || (me !== undefined && me.username.toLowerCase() !== asked.toLowerCase()));
-  // Otherwise wait for the profile and the session before deciding it is someone else's.
-  const elsewhere = !own && (stranger || (username !== undefined && isLoaded));
-  const overview = `/u/${username ?? asked}`;
-  useEffect(() => {
-    if (elsewhere) router.replace(overview);
-  }, [elsewhere, overview, router]);
-
-  if (own) return <OwnFriends />;
+  const page = useOwnPage(FRIENDS);
+  if (page === "own") return <OwnFriends />;
   // Nothing for an unknown player (the header says so) or for a visitor on their way out.
-  if (stats.isError || elsewhere) return null;
+  if (page === "away") return null;
   return <ProfileFriendsSkeleton />;
 }
 
@@ -366,7 +352,7 @@ function OwnFriends() {
   return (
     // min-w-0: a grid column is otherwise as wide as its longest name, and pushes past the screen.
     // The cards on the left are as tall as what is in them; only the feed is long (it ends where
-    // the window does, see FriendFeed). Neither column stretches the other.
+    // the window does, see GameFeed). Neither column stretches the other.
     <div className="grid gap-4 md:grid-cols-5">
       <div className="flex min-w-0 flex-col gap-4 md:col-span-3 md:self-start">
         <TitledCard title={<LevelTitle>Friend leaderboard</LevelTitle>}>
@@ -467,7 +453,9 @@ function OwnFriends() {
         </TitledCard>
       </div>
 
-      <FriendFeed
+      <GameFeed
+        path="/friends/feed"
+        empty="Your friends' ranked games will show up here."
         title={<LevelTitle>Recent games</LevelTitle>}
         className="min-w-0 md:col-span-2"
         records={Object.fromEntries(list.map((friend) => [friend.user.username, friend.pb]))}

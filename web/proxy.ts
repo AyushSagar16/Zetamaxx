@@ -1,12 +1,11 @@
 // Next.js 16 calls the middleware file `proxy.ts`.
 //
-// Signed-out visitors to the pages in app/(private) are sent to /sign-in and
-// returned to the page they asked for afterwards. This is a convenience, not
-// the security boundary: these pages contain no data of their own, and every
-// API call is verified by FastAPI (api/app/auth.py).
+// No page here is closed to signed-out visitors: pages contain no data of their
+// own, and every API call is verified by FastAPI (api/app/auth.py).
 //
-// While groups are switched off (lib/features.ts), their pages answer 404.
-// Friends have no page of their own: they are a tab on the player's profile.
+// Friends and groups have no pages of their own: they are tabs on the player's
+// profile. /join/{code} is what a group's invite link opens; while groups are
+// switched off (lib/features.ts), it answers 404.
 //
 // Requests under /__clerk are forwarded to Clerk. Some networks block the
 // clerk.* subdomain that Clerk normally uses; when NEXT_PUBLIC_CLERK_PROXY_URL
@@ -16,21 +15,19 @@ import { clerkFrontendApiProxy, clerkMiddleware } from "@clerk/nextjs/server";
 import { NextResponse, type NextFetchEvent, type NextRequest } from "next/server";
 import { GROUPS } from "@/lib/features";
 
-const SIGNED_IN_ONLY = ["/groups"];
-const GROUP_PAGES = ["/groups", "/join"];
+const GROUP_PAGES = ["/join"];
 const CLERK_PROXY = ["/__clerk"];
 
 function under(paths: string[], pathname: string): boolean {
   return paths.some((path) => pathname === path || pathname.startsWith(`${path}/`));
 }
 
-const withClerk = clerkMiddleware(async (auth, request) => {
+const withClerk = clerkMiddleware(async (_auth, request) => {
   const { pathname } = request.nextUrl;
   if (!GROUPS && under(GROUP_PAGES, pathname)) {
     // No route is called /404, so this renders the normal "not found" page with a 404 status.
     return NextResponse.rewrite(new URL("/404", request.url));
   }
-  if (under(SIGNED_IN_ONLY, pathname)) await auth.protect();
 });
 
 // Clerk rejects a forwarded request unless it names the public address of this path.
@@ -57,9 +54,8 @@ export const config = {
   matcher: [
     "/((?!_next|api|[^?]*\\.(?:html?|css|js(?!on)|jpe?g|webp|png|gif|svg|ttf|woff2?|ico|csv|docx?|xlsx?|zip|webmanifest)).*)",
     "/__clerk/(.*)",
-    // The group pages always run, whatever the address ends in: "/groups/x.png" must get the same
-    // 404 (or sign-in) as "/groups/x", not slip past as a static file.
-    "/groups/:path*",
+    // The invite page always runs, whatever the address ends in: "/join/x.png" must get the same
+    // 404 as "/join/x" while groups are off, not slip past as a static file.
     "/join/:path*",
   ],
 };

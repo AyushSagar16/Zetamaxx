@@ -4,8 +4,9 @@
 /** Friends: the friends page of a player's own profile (and its tab) and the friend button on other profiles. */
 export const FRIENDS = true as boolean;
 
-/** Groups and invite links: the nav link and their pages (404 while off). */
-export const GROUPS = false as boolean;
+/** Groups and invite links: the groups page of a player's own profile (and its tab) and the page
+ *  an invite link opens (404 while off). */
+export const GROUPS = true as boolean;
 
 /** Custom (unranked) games: the settings button in the header and the window it opens. While off, every game is the standard one. */
 export const CUSTOM_MODE = true as boolean;

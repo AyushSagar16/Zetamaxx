@@ -137,17 +137,3 @@ export function ResultSkeleton() {
     </main>
   );
 }
-
-/** Generic page placeholder: a title and a few cards. */
-export function PageSkeleton() {
-  return (
-    <main className="mx-auto w-full max-w-content flex-1 px-4 py-8" aria-busy="true" aria-label="Loading">
-      <Skeleton className="h-8 w-48" />
-      <div className="mt-6 grid gap-4 sm:grid-cols-2">
-        <Skeleton className="h-32" />
-        <Skeleton className="h-32" />
-      </div>
-      <Skeleton className="mt-4 h-64" />
-    </main>
-  );
-}

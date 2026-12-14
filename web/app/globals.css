@@ -37,6 +37,10 @@
   /* The accent as text, or under white text: dark enough for 4.5:1 on the page and on white. */
   --accent-ink: #2563eb;
   --danger: #b42318;
+  /* The fill of a main button (`Button variant="primary"`): a dusty blue, the accent turned
+     down, under white text (6:1); darker under the pointer. */
+  --action: #3f5f9a;
+  --action-hover: #344f83;
   /* For classic mode's game and end screens only, which follow fixed mockups: the band behind the
      problem, the blue edge of the answer field and the links under the final score. */
   --classic-band: #dddddd;
@@ -57,7 +61,7 @@
   --card-foreground: var(--text);
   --popover: var(--surface);
   --popover-foreground: var(--text);
-  --primary: var(--text);
+  --primary: var(--action);
   --primary-foreground: var(--surface);
   --secondary: var(--bg);
   --secondary-foreground: var(--text);
@@ -81,6 +85,8 @@
   --color-border: var(--border);
   --color-accent: var(--accent);
   --color-accent-ink: var(--accent-ink);
+  --color-action: var(--action);
+  --color-action-hover: var(--action-hover);
   --color-danger: var(--danger);
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
