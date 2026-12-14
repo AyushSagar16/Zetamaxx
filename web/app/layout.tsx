@@ -29,7 +29,9 @@ export const metadata: Metadata = {
 // page as the server sent it.
 const GAME_PAGE_SCRIPT = `if(location.pathname==="/")document.documentElement.dataset.game="";`;
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+// The theme colour is the accent (`--accent` in globals.css): Discord draws the stripe down the
+// side of a link's embed in it. A phone's browser may tint its own bars with it as well.
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#3e6bbd" };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

@@ -483,6 +483,8 @@ accent, on no tile. The drawing is written out in four places that must agree:
 - `ImageResponse` knows only a part of CSS: an element with more than one child must be a flex
   container (a string made of text and a `{value}` is two children: use one template string),
   and its only fonts are the files in `web/assets/fonts` (Inter, with its licence).
+- Discord's stripe down the side of the embed is the page's theme colour, which is the accent
+  (`viewport.themeColor` in `app/layout.tsx`; change it with `--accent`).
 - What a chat writes beside a card is the page's `openGraph` title and description. A page
   that sets them spreads `SITE_CARD` (`lib/site.ts`) in, because its `openGraph` replaces the
   root layout's whole. A profile's comes from `generateMetadata` in its layout, which reads the
