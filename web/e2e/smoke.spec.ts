@@ -19,7 +19,8 @@ async function signIn(browser: Browser, emailAddress: string): Promise<Player> {
 
 /** Plays one full ranked game, answering every `paceMs` through the game's test hook. */
 async function playRankedGame(page: Page, paceMs: number): Promise<number> {
-  await page.goto("/"); // opening the page starts a game
+  await page.goto("/"); // the page waits for Start
+  await page.getByTestId("start").click();
   await expect(page.getByTestId("problem")).not.toBeEmpty();
   const finalScore = page.getByTestId("final-score");
   while (!(await finalScore.isVisible())) {

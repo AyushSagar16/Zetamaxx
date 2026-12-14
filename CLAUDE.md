@@ -57,7 +57,7 @@ generator deliberately: `cd api && uv run python -m app.game.fixture`.
 - Restarted or abandoned games leave no trace. A rejected submission deletes its start row, and
   unused starts are pruned after 31 minutes.
 - A game with no answers counts as abandoned: the client does not send it and the server rejects it.
-  This matters because opening `/` starts a game, so an idle visit must not record a score of 0.
+  A game left to run out untouched must not record a score of 0.
 - Answers under 150 ms: more than 10% rejects the game; fewer saves it with `games.flagged = true`.
   Nothing reads that flag yet.
 - Guests' games are validated and held on the `game_starts` row, then claimed after sign-in, up to
@@ -369,9 +369,16 @@ own source now: edit them there. The app's composites sit outside that folder
   whatever it changed in `globals.css`, `layout.tsx` and the Recharts version.
 
 The game screen must stay instant: state in refs, one render tick, the answer advances on the
-keystroke that completes it with no Enter key. There is no start screen: opening `/` starts a game
-(a background tab waits until it is visible), Escape or Restart starts a fresh one at once, and
-Enter on the results plays again.
+keystroke that completes it with no Enter key. Opening `/` starts nothing: the page waits
+on a Start screen (`components/StartScreen.tsx`), and Start or Enter starts the first game (a seed
+is prefetched meanwhile). It says which game that will be, from the saved settings: a "Ranked game"
+or "Custom game" chip, the length on the problem's line, a line on how play goes, Start beside
+"Change settings", a "Problems" card with each operation's ranges, and the player's record (a
+sign-in prompt for a guest; for custom settings, that they set no record). That screen is seen once per visit: after it, Escape or Restart starts a
+fresh game at once and Enter on the results plays again. Leaving the page mid-game and coming back
+shows Start again. The settings window never starts a game from the Start screen, saved or not.
+Classic mode's Start screen is the end screen's band with a "Start" link at the problem's size
+over a 14px line: the length, the kind of game, and a "change settings" link.
 
 ## Scope
 

@@ -31,7 +31,7 @@ make install
 make dev                 # web on :3000, API on :8000
 ```
 
-Open http://localhost:3000. A game starts as soon as the page loads, signed in or not.
+Open http://localhost:3000. Press Start (or Enter) to play, signed in or not.
 
 For the keys, create an application at https://dashboard.clerk.com and copy its development
 `pk_test_…` and `sk_test_…` keys into `.env`. In the dashboard, turn on Google and Email sign-in,

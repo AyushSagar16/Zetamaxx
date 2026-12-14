@@ -10,6 +10,7 @@ import { readSettings, saveHideScore, saveHideTimer, useClassic, useHideScore, u
 import { prefetchTicket, requestTicket, takeReadyTicket, type Ticket } from "@/lib/session";
 import { isStandard, type GameSettings } from "@/lib/settings";
 import { setSettingsOpen, settingsWereSaved, useSettingsOpen } from "@/lib/settingsDialog";
+import { CUSTOM_MODE } from "@/lib/features";
 import { digitsOnly, displaySeconds } from "@/lib/timer";
 import { BestBadge } from "./BestBadge";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { FinalScore, ResultsDetails, ResultsMode } from "./Results";
 import { HideToggle } from "./HideToggle";
 import { ShareButton } from "./ShareButton";
+import { StartDetails, StartHeading, StartMode } from "./StartScreen";
 
 type SaveState = SaveOutcome | { state: "saving" } | { state: "local" } | { state: "empty" };
 
@@ -24,10 +26,11 @@ type SaveState = SaveOutcome | { state: "saving" } | { state: "local" } | { stat
 // this snapshot only changes when something visible changes: a correct answer,
 // a new second on the timer, or a phase change. Keystrokes do not re-render.
 //
-// There is no "ready" screen: a game starts as soon as the page is open.
+// "ready" is the page as it opens: nothing runs until Start is pressed (or Enter). It is seen
+// once per visit; after that, restarting and playing again start a game at once.
 // "starting" is the short wait for the server's seed before the clock runs.
 type View = {
-  phase: "starting" | "playing" | "finished";
+  phase: "ready" | "starting" | "playing" | "finished";
   display: string;
   index: number;
   score: number;
@@ -71,6 +74,10 @@ function startingView(settings: GameSettings): View {
     startId: null,
     save: { state: "saving" },
   };
+}
+
+function readyView(settings: GameSettings): View {
+  return { ...startingView(settings), phase: "ready" };
 }
 
 function isOtherControl(target: EventTarget | null): boolean {
@@ -120,19 +127,22 @@ export function Game() {
   const hideScore = useHideScore();
   const hideTimer = useHideTimer();
   const queryClient = useQueryClient();
-  const [view, setView] = useState<View>(() => startingView(settings));
+  const [view, setView] = useState<View>(() => readyView(settings));
   const engineRef = useRef<GameEngine | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const restartRef = useRef<HTMLButtonElement>(null);
   /** The top bar, whose two switches (hide the score, hide the clock) may hold focus during a game. */
   const barRef = useRef<HTMLDivElement>(null);
   const playAgainRef = useRef<HTMLButtonElement>(null);
+  const startRef = useRef<HTMLButtonElement>(null);
   const frameRef = useRef(0);
   const endTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // Each start gets a number, so a ticket that arrives after a restart (or after leaving the page) is ignored.
   const attemptRef = useRef(0);
   // Whether the results are up. A ref, because the settings window can open before the render that shows them.
   const finishedRef = useRef(false);
+  // Whether the page is still waiting for Start: no game has been asked for yet.
+  const readyRef = useRef(true);
   // Set while the settings window is open: whether it cut a game short.
   const beforeSettingsRef = useRef<{ playing: boolean } | null>(null);
 
@@ -194,12 +204,13 @@ export function Game() {
     };
   }
 
-  /** Starts a new game now: on page load, from "Play again", or as a restart in the middle of one. */
+  /** Starts a new game now: from Start, from "Play again", or as a restart in the middle of one. */
   async function start() {
     const attempt = ++attemptRef.current;
     stopClock();
     engineRef.current = null; // a game in progress is simply dropped, never saved
     finishedRef.current = false;
+    readyRef.current = false;
 
     // Read the stored choice directly: on first load the rendered value can still be the default.
     const next = readSettings();
@@ -209,7 +220,7 @@ export function Game() {
       inputRef.current.value = "";
       setView(nextView);
     } else {
-      // Coming from the results: render the input inside the key press or tap,
+      // Coming from Start or the results: render the input inside the key press or tap,
       // so it can take focus at once (and mobile keyboards open).
       flushSync(() => setView(nextView));
     }
@@ -240,17 +251,14 @@ export function Game() {
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     if (settingsOpen) return; // Escape and Enter belong to the settings window
     if (event.metaKey || event.ctrlKey || event.altKey) return;
-    const restart = event.key === "Escape";
-    const playAgain = event.key === "Enter" && view.phase === "finished" && !isOtherControl(event.target);
-    if (restart || playAgain) {
+    // Before the first game there is nothing to restart: only Enter (or Start) begins it.
+    const restart = event.key === "Escape" && view.phase !== "ready";
+    const waiting = view.phase === "ready" || view.phase === "finished";
+    const begin = event.key === "Enter" && waiting && !isOtherControl(event.target);
+    if (restart || begin) {
       event.preventDefault();
       void start();
     }
-  });
-
-  const startOnLoad = useEffectEvent(() => {
-    // The settings window can already be open (it stays open across pages): closing it starts the game.
-    if (!settingsOpen) void start();
   });
 
   /** Stops the game in progress without saving it: on leaving the page, or when the settings window opens. */
@@ -260,11 +268,21 @@ export function Game() {
     engineRef.current = null;
   });
 
+  /** Leaving the page. It stays mounted, hidden (Cache Components), so a game cut short must not
+   *  be what is found on coming back: that visit begins at Start again. Results stay as they were. */
+  const leave = useEffectEvent(() => {
+    dropGame();
+    if (finishedRef.current) return;
+    readyRef.current = true;
+    setView(readyView(readSettings()));
+  });
+
   // A game cannot go on behind the settings window, so opening it drops the one in progress
   // (like a restart, it leaves no trace). Closing it starts a new game if one was dropped, and
   // Save always does, so the answer field has focus again; cancelled from the results, the results stay.
+  // Before the first game none of that applies: the page goes on waiting for Start, saved or not.
   const settingsOpened = useEffectEvent(() => {
-    const playing = !finishedRef.current;
+    const playing = !finishedRef.current && !readyRef.current;
     if (playing) dropGame();
     beforeSettingsRef.current = { playing };
   });
@@ -273,13 +291,13 @@ export function Game() {
     beforeSettingsRef.current = null;
     // Not from inside this effect: `start` may need to render at once, which React refuses here.
     if (!before) return;
-    if (before.playing || settingsWereSaved()) {
+    if (before.playing || (settingsWereSaved() && !readyRef.current)) {
       queueMicrotask(() => void start());
     } else {
-      // The results stay. Base UI's dialog hands focus back to the settings button (when focus
-      // was still inside the window as it closed); return it to "Play again", so Enter still
-      // plays again.
-      queueMicrotask(() => playAgainRef.current?.focus());
+      // The results (or Start) stay. Base UI's dialog hands focus back to the settings button
+      // (when focus was still inside the window as it closed); return it to "Play again" or
+      // Start, so Enter still plays.
+      queueMicrotask(() => (playAgainRef.current ?? startRef.current)?.focus());
     }
   });
   useEffect(() => {
@@ -302,20 +320,10 @@ export function Game() {
     [],
   );
 
-  // Opening the page starts a game. A tab opened in the background waits until
-  // it is looked at, so the clock never runs unseen.
+  // Opening the page starts nothing: it waits for Start. A seed is fetched meanwhile, so a
+  // start within its 20 seconds is instant.
   useEffect(() => {
-    if (document.visibilityState === "visible") {
-      startOnLoad();
-      return;
-    }
-    const onVisible = () => {
-      if (document.visibilityState !== "visible") return;
-      document.removeEventListener("visibilitychange", onVisible);
-      startOnLoad();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
+    prefetchTicket(readSettings());
   }, []);
 
   useEffect(() => {
@@ -325,7 +333,7 @@ export function Game() {
         answer: () => (engineRef.current ? String(engineRef.current.current.answer) : null),
       };
     }
-    return () => dropGame();
+    return () => leave();
   }, []);
 
   // Tell the page that this is the game's screen, so the footer stays out of sight
@@ -346,8 +354,12 @@ export function Game() {
     };
   }, [classic]);
 
-  const active = view.phase !== "finished";
-  const mode = isStandard(view.phase === "starting" ? settings : view.settings) ? "Ranked" : "Custom";
+  const ready = view.phase === "ready";
+  const active = view.phase === "starting" || view.phase === "playing";
+  // Before the clock runs, the kind of game and its length follow the saved settings.
+  const upcoming = ready || view.phase === "starting";
+  const mode = isStandard(upcoming ? settings : view.settings) ? "Ranked" : "Custom";
+  const seconds = ready ? settings.duration : view.seconds;
 
   /** The answer field. The same field in both layouts; only its look differs. */
   const answerInput = (className: string) => (
@@ -419,7 +431,7 @@ export function Game() {
     return (
       <div className="flex w-full flex-1 flex-col bg-white font-classic text-black">
         <div className="flex justify-between p-4 text-[17px] leading-6">
-          <span data-testid="timer">Seconds left: {view.seconds}</span>
+          <span data-testid="timer">Seconds left: {seconds}</span>
           <span>
             <span className="sr-only" data-testid="mode">
               {mode}
@@ -429,7 +441,41 @@ export function Game() {
             </span>
           </span>
         </div>
-        {active ? (
+        {ready ? (
+          // Before the first game: the end screen's band, with Start where the score will be and
+          // the game it starts on the line under it. Enter starts too.
+          <section
+            aria-label="New game"
+            className="mt-[calc(29vh-56px)] shrink-0 bg-classic-band pb-[14px] pt-[24px] text-center"
+          >
+            <p className="text-[26px] leading-none sm:text-[36px]">
+              <button
+                ref={startRef}
+                type="button"
+                autoFocus
+                onClick={() => void start()}
+                aria-keyshortcuts="Enter"
+                data-testid="start"
+                className={link}
+              >
+                Start
+              </button>
+            </p>
+            <p className="mt-[11px] text-[14px] leading-none">
+              {settings.duration} seconds, {mode.toLowerCase()}. Press Enter to start
+              {CUSTOM_MODE && (
+                <>
+                  {" "}
+                  or{" "}
+                  <button type="button" onClick={() => setSettingsOpen(true)} className={link}>
+                    change settings
+                  </button>
+                </>
+              )}
+              .
+            </p>
+          </section>
+        ) : active ? (
           <div className="mt-[calc(29vh-56px)] flex h-[72px] shrink-0 items-center justify-center bg-classic-band">
             {/* `whitespace-pre` keeps the space after "=": that one space is the gap before the field. */}
             <p className="relative top-[0.5px] whitespace-pre text-[26px] leading-none sm:text-[36px]" data-testid="problem">
@@ -492,17 +538,18 @@ export function Game() {
         </span>
         <HideToggle name="timer" hidden={hideTimer} onToggle={() => hideToggled(saveHideTimer, !hideTimer)} end>
           <span aria-label={hideTimer ? undefined : "Seconds left"} data-testid="timer">
-            {hideTimer ? "Hidden" : view.seconds}
+            {hideTimer ? "Hidden" : seconds}
           </span>
         </HideToggle>
       </div>
 
-      {/* The problem and the final score share one line, a fixed share of the way down the screen, so
-          the score appears exactly where the problem was. Everything else hangs above or below that
+      {/* The Start screen's heading, the problem and the final score share one line, a fixed share of
+          the way down the screen, so each appears exactly where the one before it was. Everything else hangs above or below that
           line; both of those areas have a fixed size, and what is in them never moves it. */}
-      <section className="flex flex-1 flex-col items-center pt-8" aria-label={active ? undefined : "Results"}>
-        <div className="flex min-h-0 flex-[2] basis-0 flex-col justify-end pb-2">
-          {!active && (
+      <section className="flex flex-1 flex-col items-center pt-8" aria-label={view.phase === "finished" ? "Results" : undefined}>
+        <div className="flex min-h-0 flex-[1.4] basis-0 flex-col justify-end pb-2">
+          {ready && <StartMode settings={settings} />}
+          {view.phase === "finished" && (
             <div className="fade-in">
               <ResultsMode settings={view.settings} />
             </div>
@@ -510,7 +557,9 @@ export function Game() {
         </div>
 
         <div className="flex h-16 shrink-0 items-center justify-center sm:h-20">
-          {active ? (
+          {ready ? (
+            <StartHeading settings={settings} />
+          ) : active ? (
             <p
               key={view.index}
               className={`nums text-[40px] leading-tight sm:text-[64px] ${view.index > 0 ? "correct-flash" : ""}`}
@@ -524,7 +573,21 @@ export function Game() {
         </div>
 
         <div className="flex min-h-0 w-full flex-[5] basis-0 flex-col items-center">
-          {active ? (
+          {ready ? (
+            <div className="w-full max-w-xl pb-10 pt-2">
+              <StartDetails
+                settings={settings}
+                actions={
+                  <>
+                    <Button ref={startRef} variant="primary" autoFocus onClick={() => void start()} aria-keyshortcuts="Enter" data-testid="start">
+                      Start <EnterIcon />
+                    </Button>
+                    {CUSTOM_MODE && <Button onClick={() => setSettingsOpen(true)}>Change settings</Button>}
+                  </>
+                }
+              />
+            </div>
+          ) : active ? (
             <div className="flex flex-col items-center gap-4 pt-4">
               {answerInput(
                 "nums w-56 border-b border-border bg-transparent pb-1 text-center text-[40px] leading-tight outline-none focus:border-text focus-visible:outline-none sm:w-72 sm:text-[64px]",
