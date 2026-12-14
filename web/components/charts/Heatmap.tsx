@@ -24,7 +24,7 @@ function describe(day: { date: string; games: number }): string {
   return `${count} on ${formatLocalDate(day.date, true)}`;
 }
 
-/** "12 games", with the figure in the mono font like every other number that changes. */
+/** "12 games", with the figure in digits of one width like every other number that changes. */
 function GameCount({ games, none = "0 games" }: { games: number; none?: string }) {
   if (games === 0) return <>{none}</>;
   return (

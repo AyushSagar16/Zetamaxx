@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { ChevronIcon } from "@/components/ui/icons";
 
 // react-day-picker, drawn as the calendar in the match history's dates window: months 224px
-// wide (the full width on a phone), 32px days (36px on a phone) in the mono digits, a pale blue
+// wide (the full width on a phone), 32px days (36px on a phone), a pale blue
 // band under a range with its two ends filled in the accent's ink, today in bold, and days from
 // the neighbouring months left out.
 //

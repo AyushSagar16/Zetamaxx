@@ -29,7 +29,7 @@ export function StartMode({ settings }: { settings: GameSettings }) {
 export function StartHeading({ settings }: { settings: GameSettings }) {
   return (
     <h1 className="text-xl text-muted sm:text-2xl">
-      <span className="nums text-[40px] leading-tight text-text sm:text-[64px]">{settings.duration}</span> seconds
+      <span className="nums text-[40px] font-medium leading-tight text-text sm:text-[64px]">{settings.duration}</span> seconds
     </h1>
   );
 }

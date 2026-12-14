@@ -46,7 +46,7 @@ function Frame({ children, busy = false }: { children: ReactNode; busy?: boolean
 function Figure({ value, label, children }: { value: string; label: string; children?: ReactNode }) {
   return (
     <div className="min-w-0 px-2 text-center">
-      <p className="nums flex items-center justify-center gap-1.5 text-xl font-medium">
+      <p className="nums flex items-center justify-center gap-1.5 text-xl font-semibold">
         {children}
         {value}
       </p>
@@ -159,7 +159,7 @@ export function JoinView() {
                 </span>
                 <Avatar user={user} size={28} />
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">{displayName(user)}</span>
-                <span className="nums text-lg font-medium">{pb ?? "–"}</span>
+                <span className="nums text-lg font-semibold">{pb ?? "–"}</span>
               </li>
             ))}
           </ol>

@@ -44,7 +44,7 @@ function Tile({ label, value, note }: { label: string; value: string; note: stri
   return (
     <Card>
       <p className="text-xs text-muted">{label}</p>
-      <p className="nums mt-1 text-2xl font-medium">{value}</p>
+      <p className="nums mt-1 text-2xl font-semibold">{value}</p>
       <p className="mt-0.5 truncate text-xs text-muted" title={note}>
         {note}
       </p>
@@ -145,7 +145,7 @@ function MemberRow({
         {member.week_games}
         <span className="sr-only"> games in the last 7 days</span>
       </span>
-      <span className={cn("nums text-lg font-medium", SCORE_COLUMN)}>
+      <span className={cn("nums text-lg font-semibold", SCORE_COLUMN)}>
         <span className="sr-only">{board === "all" ? "Record " : "Best of the last 7 days "}</span>
         {score ?? "–"}
       </span>

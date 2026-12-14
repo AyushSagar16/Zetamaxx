@@ -91,7 +91,7 @@ export function OverlayChart({ data, shown, onRemove }: { data: GroupSeries; sho
               <YAxis
                 domain={["auto", "auto"]}
                 allowDecimals={false}
-                tick={{ ...AXIS_TICK, fontFamily: "var(--font-mono)" }}
+                tick={AXIS_TICK}
                 tickLine={false}
                 axisLine={false}
                 width={48}

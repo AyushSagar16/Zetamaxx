@@ -142,7 +142,7 @@ function GameRow({ game, today, isRecord }: { game: GameSummary; today: string; 
           </Badge>
         )}
       </div>
-      <div role="cell" title={isRecord ? "Personal record" : undefined} className={cn("nums flex items-center gap-1 text-lg font-medium", isRecord && "text-accent-ink")}>
+      <div role="cell" title={isRecord ? "Personal record" : undefined} className={cn("nums flex items-center gap-1 text-lg font-semibold", isRecord && "text-accent-ink")}>
         {isRecord && <CrownIcon />}
         {game.score}
         {isRecord && <span className="sr-only"> (personal record)</span>}

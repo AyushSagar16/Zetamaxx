@@ -90,7 +90,6 @@
   --color-action-hover: var(--action-hover);
   --color-danger: var(--danger);
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
   --font-classic: Helvetica, Arial, sans-serif;
   --color-classic-band: var(--classic-band);
   --color-classic-ring: var(--classic-ring);
@@ -145,16 +144,15 @@
     border-radius: 4px;
     padding: 0 4px;
     background: var(--surface);
-    font-family: var(--font-mono);
+    font-family: var(--font-sans);
     font-size: 12px;
     line-height: 18px;
     text-align: center;
   }
 }
 
-/* Numbers that change must not shift their neighbours. */
+/* Numbers that change must not shift their neighbours: the text face, with digits of one width. */
 .nums {
-  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 

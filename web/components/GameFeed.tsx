@@ -30,7 +30,7 @@ function GameLine({ game, today, isRecord }: { game: GameSummary; today: string;
         <span className="block truncate text-sm font-medium">{displayName(game.user)}</span>
         <span className="block text-xs text-muted">{formatGameTime(viewerLocal(game.finished_at), today)}</span>
       </span>
-      <span title={isRecord ? "Personal record" : undefined} className={cn("nums flex items-center gap-1 text-lg font-medium", isRecord && "text-accent-ink")}>
+      <span title={isRecord ? "Personal record" : undefined} className={cn("nums flex items-center gap-1 text-lg font-semibold", isRecord && "text-accent-ink")}>
         {isRecord && <CrownIcon />}
         {game.score}
         {isRecord && <span className="sr-only"> (personal record)</span>}

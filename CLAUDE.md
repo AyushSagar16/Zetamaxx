@@ -108,7 +108,7 @@ generator deliberately: `cd api && uv run python -m app.game.fixture`.
   slides down from the top, over the clock and score (only where a pointer can hover; on a touch
   screen the header stays). Other pages, and the results page of a saved game, are unchanged.
   - That screen copies the owner's mockup (sizes then tuned by the owner), so the Design section
-    does not apply to it: black Helvetica on white (`font-classic`, no mono digits), "Seconds left: N"
+    does not apply to it: black Helvetica on white (`font-classic`), "Seconds left: N"
     and "Score: N" at 17px, 16px from the edges, a `#ddd` band 72px tall whose top is 29% of the way
     down the window, the problem at 36px and a 184×48 answer field with a 2px blue edge (`--classic-band`, `--classic-ring`). Nothing
     else is on it: no mode label and no Restart button (Escape still restarts). Unlike the normal
@@ -392,7 +392,7 @@ in CI, images shipped over SSH, then `scripts/deploy.sh` on the server starts th
 
 Light theme only, near-monochrome, one blue accent. The colours, fonts, 12px card radius and 960px
 content width are CSS variables in `web/app/globals.css`; use those rather than new values. Numbers
-that change use the mono font with tabular digits. Borders instead of shadows (the exceptions float over the page: chart tooltips, and the match
+that change keep the text font with tabular digits (`.nums`); there is no mono font. Borders instead of shadows (the exceptions float over the page: chart tooltips, and the match
 history's dates window), motion under 180 ms
 on the one easing curve (`--ease`). Chart colours and line widths are in
 `web/components/charts/theme.ts`.

@@ -25,7 +25,7 @@ function Tile({ label, value, note }: { label: string; value: string; note?: str
   return (
     <Card>
       <p className="text-xs text-muted">{label}</p>
-      <p className="nums mt-1 text-2xl font-medium">{value}</p>
+      <p className="nums mt-1 text-2xl font-semibold">{value}</p>
       {note && <p className="mt-0.5 text-xs text-muted">{note}</p>}
     </Card>
   );

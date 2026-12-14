@@ -84,7 +84,7 @@ function RangeFields({
     />
   );
   return (
-    // Close together, so the pair reads as one thing. Only the digits are in the mono face.
+    // Close together, so the pair reads as one thing.
     <span className="inline-flex items-center gap-1.5">
       <span aria-hidden="true" className="-mr-0.5">
         (

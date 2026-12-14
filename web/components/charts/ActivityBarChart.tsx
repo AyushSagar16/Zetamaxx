@@ -87,7 +87,7 @@ export function ActivityBarChart({ activity, metric }: { activity: AdminActivity
             domain={[0, yTicks[yTicks.length - 1]]}
             ticks={yTicks}
             allowDecimals={false}
-            tick={{ ...AXIS_TICK, fontFamily: "var(--font-mono)" }}
+            tick={AXIS_TICK}
             tickLine={false}
             axisLine={false}
             width={48}

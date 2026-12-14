@@ -274,7 +274,7 @@ function PlayerRow({
         </span>
         <span className="block truncate text-xs text-muted">{last ? `active ${formatAgo(last, now)}` : "hasn't played yet"}</span>
       </Link>
-      <span className="nums text-lg font-medium">{pb ?? "–"}</span>
+      <span className="nums text-lg font-semibold">{pb ?? "–"}</span>
       {/* The player's own line has no menu; a gap the width of the menu button keeps its record
           in line with the others. */}
       {!isMe ? (
@@ -303,7 +303,6 @@ function RequestList({ title, count, empty, children }: { title: string; count: 
     <section className="mt-4 first:mt-0">
       <h3 className="text-xs font-medium text-muted">
         {title}
-        {/* The dot is outside the mono digits, which would set it wider than everywhere else. */}
         {count > 0 && <span className="font-normal"> · <span className="nums">{count}</span></span>}
       </h3>
       {count === 0 ? <p className="mt-1 text-sm text-muted">{empty}</p> : <ul className="-mb-2.5">{children}</ul>}

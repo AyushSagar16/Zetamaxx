@@ -151,7 +151,7 @@ export function ProgressChart({ series }: { series: Series }) {
           <YAxis
             domain={[yTicks[0], yTicks[yTicks.length - 1]]}
             ticks={yTicks}
-            tick={{ ...AXIS_TICK, fontFamily: "var(--font-mono)" }}
+            tick={AXIS_TICK}
             tickLine={false}
             axisLine={false}
             width={48}

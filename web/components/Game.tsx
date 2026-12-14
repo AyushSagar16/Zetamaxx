@@ -562,7 +562,7 @@ export function Game() {
           ) : active ? (
             <p
               key={view.index}
-              className={`nums text-[40px] leading-tight sm:text-[64px] ${view.index > 0 ? "correct-flash" : ""}`}
+              className={`nums text-[40px] font-medium leading-tight sm:text-[64px] ${view.index > 0 ? "correct-flash" : ""}`}
               data-testid="problem"
             >
               {view.phase === "starting" ? problemSkeleton("rounded-lg bg-border/60") : view.display}
@@ -590,7 +590,7 @@ export function Game() {
           ) : active ? (
             <div className="flex flex-col items-center gap-4 pt-4">
               {answerInput(
-                "nums w-56 border-b border-border bg-transparent pb-1 text-center text-[40px] leading-tight outline-none focus:border-text focus-visible:outline-none sm:w-72 sm:text-[64px]",
+                "nums w-56 border-b border-border bg-transparent pb-1 text-center text-[40px] font-medium leading-tight outline-none focus:border-text focus-visible:outline-none sm:w-72 sm:text-[64px]",
               )}
               {restartButton}
             </div>
