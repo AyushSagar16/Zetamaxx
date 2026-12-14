@@ -33,14 +33,15 @@
   --text: #111111;
   --muted: #6b6b6b;
   --border: #e5e5e5;
-  --accent: #3b82f6;
-  /* The accent as text, or under white text: dark enough for 4.5:1 on the page and on white. */
-  --accent-ink: #2563eb;
+  /* The one blue: a dusty blue, dark enough for text and for white text over it (5.2:1 on white, 5:1 on the page). */
+  --accent: #3e6bbd;
+  /* The accent as text, or under white text. The accent itself now meets 4.5:1, so they are one. */
+  --accent-ink: var(--accent);
   --danger: #b42318;
-  /* The fill of a main button (`Button variant="primary"`): a dusty blue, the accent turned
-     down, under white text (6:1); darker under the pointer. */
-  --action: #3f5f9a;
-  --action-hover: #344f83;
+  /* The fill of a main button (`Button variant="primary"`): the accent, under white text;
+     darker under the pointer. */
+  --action: var(--accent);
+  --action-hover: #345aa0;
   /* For classic mode's game and end screens only, which follow fixed mockups: the band behind the
      problem, the blue edge of the answer field and the links under the final score. */
   --classic-band: #dddddd;

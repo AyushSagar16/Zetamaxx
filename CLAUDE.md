@@ -366,10 +366,12 @@ history's dates window), motion under 180 ms
 on the one easing curve (`--ease`). Chart colours and line widths are in
 `web/components/charts/theme.ts`.
 
-A main button (`Button variant="primary"`: Save, Create group, Play again) is white on a dusty
-blue, `--action` (`bg-action`), not black and not the accent. `--accent` is for graphics (the logo, chart lines, the focus ring). Blue text, and any blue fill
-under white text, uses the darker `--accent-ink` (`text-accent-ink`, `bg-accent-ink`), which meets
-4.5:1 contrast. Spacing and control heights sit on a 4px grid. Keyboard shortcuts are shown as
+The one blue is a dusty blue, `--accent` (`#3e6bbd`), dark enough for text and for white text over
+it (5.2:1 on white). A main button (`Button variant="primary"`: Save, Create group, Play again) is
+white on it (`--action`, `bg-action`, darker under the pointer), not black. `--accent-ink`
+(`text-accent-ink`, `bg-accent-ink`) and `--action` are both that same colour now; keep using
+`accent-ink` for blue text and for a blue fill under white text, so that the accent can be lightened
+again without losing 4.5:1 contrast. Spacing and control heights sit on a 4px grid. Keyboard shortcuts are shown as
 keycaps with `<kbd>`.
 
 **UI primitives are shadcn/ui** (style `base-nova`: Base UI underneath, not Radix), in
