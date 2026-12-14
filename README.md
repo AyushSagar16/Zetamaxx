@@ -19,7 +19,7 @@ follow their recent ranked games.
 Your own profile also has a Groups page. A group is a leaderboard you share with up to 50 people:
 create one, send its invite link, and compare records, weekly bests and games played, with
 a group streak (a game by anyone, every day) and a chart of how its members' records have grown. Everyone in a group
-can invite and remove people. Groups can be switched off with a flag in `web/lib/features.ts`.
+can invite and remove people.
 
 The terms of service and the privacy policy (`/terms`, `/privacy`) are markdown files in
 `web/content/`. If you run your own copy, edit them: they name this repository as the contact.

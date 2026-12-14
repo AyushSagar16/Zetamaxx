@@ -1,4 +1,3 @@
-import { CUSTOM_MODE } from "@/lib/features";
 import { cn } from "@/lib/utils";
 import { TitledCard } from "@/components/layout";
 import { Card } from "@/components/ui/card";
@@ -94,7 +93,7 @@ export function ProfileHistorySkeleton() {
         title="Match history"
         aside={
           <div className="flex flex-wrap items-center gap-2 max-sm:w-full sm:justify-end">
-            {CUSTOM_MODE && <Skeleton className="h-8 w-[10.375rem]" />}
+            <Skeleton className="h-8 w-[10.375rem]" />
             <Skeleton className="h-8 w-[5.6875rem]" />
           </div>
         }

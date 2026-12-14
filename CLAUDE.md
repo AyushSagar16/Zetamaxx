@@ -372,8 +372,7 @@ in CI, images shipped over SSH, then `scripts/deploy.sh` on the server starts th
 
 - Read the relevant guide in `web/node_modules/next/dist/docs/` before using a Next API; this
   version differs from older ones (`web/AGENTS.md`).
-- The middleware file is `web/proxy.ts`. It answers 404 for `/join` while groups are switched
-  off and forwards `/__clerk`. No page is closed to signed-out visitors there; if one ever is,
+- The middleware file is `web/proxy.ts`. It forwards `/__clerk` and runs Clerk on every page. No page is closed to signed-out visitors there; if one ever is,
   do that check in the proxy, not in a layout: it breaks Next's development validation.
   There is no settings page: game settings are a window opened from the header
   (`components/SettingsDialog.tsx`), and account details are in Clerk's "Manage account" window
@@ -507,11 +506,8 @@ over a 14px line: the length, the kind of game, and a "change settings" link.
 
 ## Scope
 
-- **Feature flags:** `web/lib/features.ts` has `GROUPS` (groups and invite links), currently
-  `true`. Switched off, it hides the profile's Groups tab and page, and `/join`
-  returns 404; the API is untouched. Keep new UI for it behind the same flag. `FRIENDS` is `true`; switched
-  off, it hides the friends page and tab and the friend button. `CUSTOM_MODE` (custom games) is `true`;
-  switched off, it hides the settings button and every game is the standard one.
+- There are no feature flags: friends, groups and custom games are always on. Do not add a
+  switch for a feature; build it or leave it out.
 - Ask before adding a feature. Prefer simple, readable code; no state library beyond TanStack Query.
 - Left out on purpose: real-time races, a daily challenge, a weak-spot drill mode, a global
   leaderboard, Clerk webhooks, dark mode, native mobile apps.

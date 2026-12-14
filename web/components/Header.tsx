@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 import { forgetAccount, rememberAccount } from "@/lib/accountHint";
 import { accountButtonAppearance } from "@/lib/clerkAppearance";
-import { CUSTOM_MODE } from "@/lib/features";
 import { useMe } from "@/lib/hooks";
 import { useSettings } from "@/lib/prefs";
 import { isStandard } from "@/lib/settings";
@@ -101,7 +100,7 @@ function useAccountMemory(username: string | undefined) {
 
 // Space before the account chip (or "Sign in"). The settings button has its own padding around
 // the icon, so next to it a small gap is enough.
-const ACCOUNT_GAP = CUSTOM_MODE ? "ml-0.5" : "ml-2";
+const ACCOUNT_GAP = "ml-0.5";
 
 export function Header() {
   const { me } = useMe();
@@ -115,22 +114,20 @@ export function Header() {
           zetamaxx
         </Link>
         <nav className="flex items-center gap-0.5 text-sm" aria-label="Main">
-          {CUSTOM_MODE && (
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setSettingsOpen(true)}
-              aria-label={custom ? "Game settings (custom, unranked)" : "Game settings"}
-              aria-haspopup="dialog"
-              title="Game settings"
-              // 36px, the height of "Sign in" beside it.
-              className="relative h-9 w-9"
-            >
-              <GearIcon />
-              {/* A dot while the next game will be a custom one. */}
-              {custom && <span aria-hidden="true" className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-accent" />}
-            </Button>
-          )}
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setSettingsOpen(true)}
+            aria-label={custom ? "Game settings (custom, unranked)" : "Game settings"}
+            aria-haspopup="dialog"
+            title="Game settings"
+            // 36px, the height of "Sign in" beside it.
+            className="relative h-9 w-9"
+          >
+            <GearIcon />
+            {/* A dot while the next game will be a custom one. */}
+            {custom && <span aria-hidden="true" className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-accent" />}
+          </Button>
           <Show when="signed-in">
             <span ref={accountSlot} className={cn(ACCOUNT_GAP, "flex h-11 items-center")}>
               {/* The avatar menu is the signed-in navigation: profile, account, sign out. */}
@@ -162,7 +159,7 @@ export function Header() {
           </Show>
         </nav>
       </div>
-      {CUSTOM_MODE && <SettingsDialog />}
+      <SettingsDialog />
     </header>
   );
 }

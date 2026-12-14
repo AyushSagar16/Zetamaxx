@@ -16,7 +16,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { UserLink, displayName } from "@/components/UserLink";
 import { api, errorMessage } from "@/lib/api";
-import { FRIENDS } from "@/lib/features";
 import { formatAgo, formatLocalDateTime, formatWhen, viewerLocal } from "@/lib/format";
 import { rankPlayers, type RankedPlayer } from "@/lib/friends";
 import type { PlayerSearch } from "@/lib/types";
@@ -198,7 +197,7 @@ function FriendMenu({ username, busy, onRemove }: { username: string; busy: bool
 /** The Friends page of a player's own profile. Anyone else who opens it (it is not linked for
  *  them) is sent to the profile's overview. */
 export function ProfileFriendsView() {
-  const page = useOwnPage(FRIENDS);
+  const page = useOwnPage();
   if (page === "own") return <OwnFriends />;
   // Nothing for an unknown player (the header says so) or for a visitor on their way out.
   if (page === "away") return null;

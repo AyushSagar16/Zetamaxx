@@ -5,7 +5,6 @@
 // is ranked exactly when its settings are the standard ones.
 
 import { useSyncExternalStore } from "react";
-import { CUSTOM_MODE } from "./features";
 import { STANDARD, cloneSettings, parseSettings, type GameSettings } from "./settings";
 
 const KEY = "zetamaxx.settings";
@@ -34,8 +33,6 @@ function parse(raw: string | null): GameSettings {
 
 /** The stored settings, read straight from this browser (not for use during server rendering). */
 export function readSettings(): GameSettings {
-  // While custom games are switched off, settings saved earlier in this browser are ignored.
-  if (!CUSTOM_MODE) return STANDARD;
   if (unstored) return unstored;
   let raw: string | null = null;
   try {
@@ -96,8 +93,7 @@ function saveFlag(key: string, on: boolean): void {
 
 /** Whether the game screen uses the plain classic layout. */
 export function readClassic(): boolean {
-  // The settings window is the only way to change it.
-  return CUSTOM_MODE && readFlag(CLASSIC_KEY);
+  return readFlag(CLASSIC_KEY);
 }
 
 export function useClassic(): boolean {

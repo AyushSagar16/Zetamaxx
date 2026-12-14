@@ -13,7 +13,6 @@ import { useToast } from "@/components/Toasts";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { api, errorMessage } from "@/lib/api";
-import { GROUPS } from "@/lib/features";
 import type { GroupSummary } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -23,7 +22,7 @@ const LAYOUT = "grid gap-4 md:grid-cols-[16rem_minmax(0,1fr)]";
 /** The Groups page of a player's own profile. Anyone else who opens it (it is not linked for
  *  them) is sent to the profile's overview. */
 export function ProfileGroupsView() {
-  const page = useOwnPage(GROUPS);
+  const page = useOwnPage();
   const username = useProfile().stats.data?.user.username;
   if (page === "own" && username) return <OwnGroups username={username} />;
   if (page === "away") return null;

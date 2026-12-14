@@ -10,7 +10,6 @@ import { readSettings, saveHideScore, saveHideTimer, useClassic, useHideScore, u
 import { prefetchTicket, requestTicket, takeReadyTicket, type Ticket } from "@/lib/session";
 import { isStandard, type GameSettings } from "@/lib/settings";
 import { setSettingsOpen, settingsWereSaved, useSettingsOpen } from "@/lib/settingsDialog";
-import { CUSTOM_MODE } from "@/lib/features";
 import { digitsOnly, displaySeconds } from "@/lib/timer";
 import { BestBadge } from "./BestBadge";
 import { Button } from "@/components/ui/button";
@@ -463,15 +462,11 @@ export function Game() {
             </p>
             <p className="mt-[11px] text-[14px] leading-none">
               {settings.duration} seconds, {mode.toLowerCase()}. Press Enter to start
-              {CUSTOM_MODE && (
-                <>
-                  {" "}
-                  or{" "}
-                  <button type="button" onClick={() => setSettingsOpen(true)} className={link}>
-                    change settings
-                  </button>
-                </>
-              )}
+              {" "}
+              or{" "}
+              <button type="button" onClick={() => setSettingsOpen(true)} className={link}>
+                change settings
+              </button>
               .
             </p>
           </section>
@@ -582,7 +577,7 @@ export function Game() {
                     <Button ref={startRef} variant="primary" autoFocus onClick={() => void start()} aria-keyshortcuts="Enter" data-testid="start">
                       Start <EnterIcon />
                     </Button>
-                    {CUSTOM_MODE && <Button onClick={() => setSettingsOpen(true)}>Change settings</Button>}
+                    <Button onClick={() => setSettingsOpen(true)}>Change settings</Button>
                   </>
                 }
               />

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import { api, errorMessage } from "@/lib/api";
-import { CUSTOM_MODE } from "@/lib/features";
 import { formatGameTime, formatLocalDate } from "@/lib/format";
 import {
   DEFAULT_HISTORY,
@@ -203,15 +202,13 @@ export function GameHistory({ username, record }: { username: string; record: nu
 
   const controls = (
     <div ref={controlsRow} className="flex flex-wrap items-center gap-2 max-sm:w-full sm:justify-end">
-      {CUSTOM_MODE && (
-        <Segmented
-          label="Type of game"
-          value={view.type}
-          options={TYPE_OPTIONS}
-          // Scores only compare between ranked games: leaving "Ranked" gives up a score order.
-          onChange={(type) => change({ type, sort: type !== "ranked" && sortsByScore(view.sort) ? "newest" : view.sort })}
-        />
-      )}
+      <Segmented
+        label="Type of game"
+        value={view.type}
+        options={TYPE_OPTIONS}
+        // Scores only compare between ranked games: leaving "Ranked" gives up a score order.
+        onChange={(type) => change({ type, sort: type !== "ranked" && sortsByScore(view.sort) ? "newest" : view.sort })}
+      />
       <DateRangePicker
         label={datesLabel(view, query.data?.today)}
         presets={DATE_PRESETS}

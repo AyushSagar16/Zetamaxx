@@ -11,7 +11,6 @@ import { Badge } from "@/components/ui/badge";
 import { tabsListClass, tabsTriggerClass } from "@/components/ui/tabs";
 import { displayName } from "@/components/UserLink";
 import { ApiError, api, errorMessage } from "@/lib/api";
-import { FRIENDS, GROUPS } from "@/lib/features";
 import { formatLocalDateTime } from "@/lib/format";
 import { useMe } from "@/lib/hooks";
 import type { Stats } from "@/lib/types";
@@ -29,15 +28,14 @@ export function useProfile() {
   return { username, stats, isSelf, me, isLoaded, isSignedIn };
 }
 
-/** For a page that is on a player's own profile only (friends, groups; `on` is its feature
- *  flag). Says whether this is that player ("own"), is not ("away": the visitor is being sent
+/** For a page that is on a player's own profile only (friends, groups). Says whether this is that player ("own"), is not ("away": the visitor is being sent
  *  to the profile's overview, or the player does not exist and the header says so), or is not
  *  known yet ("wait"). */
-export function useOwnPage(on: boolean): "own" | "away" | "wait" {
+export function useOwnPage(): "own" | "away" | "wait" {
   const { username: asked, stats, isSelf, me, isLoaded, isSignedIn } = useProfile();
   const router = useRouter();
   const username = stats.data?.user.username;
-  const own = on && isSelf;
+  const own = isSelf;
   // Known to be a visitor before the profile has even loaded: signed out, or signed in as
   // someone else. They leave at once, without a glimpse of the page's placeholder.
   const stranger = isLoaded && (!isSignedIn || (me !== undefined && me.username.toLowerCase() !== asked.toLowerCase()));
@@ -96,8 +94,7 @@ function Tabs({ username, tabs, requests }: { username: string; tabs: Tab[]; req
 export function ProfileHeader() {
   const { username, stats: overview, isSelf, me, isSignedIn } = useProfile();
   // Friends are a page of a player's own profile only; nobody else sees a friends list.
-  const ownFriends = FRIENDS && isSelf;
-  const friends = useFriends(ownFriends);
+  const friends = useFriends(isSelf);
 
   if (overview.isPending) return <ProfileHeaderSkeleton />;
   if (overview.isError) {
@@ -134,12 +131,12 @@ export function ProfileHeader() {
             </p>
           </div>
         </div>
-        {FRIENDS && !isSelf && isSignedIn && me && <FriendButton username={user.username} />}
+        {!isSelf && isSignedIn && me && <FriendButton username={user.username} />}
       </div>
       <Tabs
         username={user.username}
         // Friends and groups are pages of a player's own profile only.
-        tabs={["overview", "games", ...(ownFriends ? (["friends"] as const) : []), ...(GROUPS && isSelf ? (["groups"] as const) : [])]}
+        tabs={["overview", "games", ...(isSelf ? (["friends", "groups"] as const) : [])]}
         requests={friends.data?.incoming.length ?? 0}
       />
     </>

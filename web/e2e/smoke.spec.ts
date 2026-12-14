@@ -1,6 +1,5 @@
 import { clerk } from "@clerk/testing/playwright";
 import { expect, test, type Browser, type Page } from "@playwright/test";
-import { GROUPS } from "../lib/features";
 import { E2E_USERS } from "./global-setup";
 
 type Player = { page: Page; username: string };
@@ -58,13 +57,6 @@ test("sign in, play, see the game on the profile, and (when groups are on) compa
   const history = one.page.locator("section", { hasText: "Match history" });
   // Row 0 is the list's heading ("Date", "Score").
   await expect(history.getByRole("row").nth(1)).toContainText(String(scoreOne));
-
-  if (!GROUPS) {
-    // Groups are switched off: no tab on the profile, and invite links do not open.
-    await expect(one.page.getByRole("link", { name: "Groups" })).toHaveCount(0);
-    expect((await one.page.goto("/join/aaaaaaaaaa"))?.status()).toBe(404);
-    return;
-  }
 
   // Player one creates a group from the Groups tab of their profile and copies its invite link.
   await one.page.getByRole("link", { name: "Groups", exact: true }).click();
