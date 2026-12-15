@@ -5,6 +5,7 @@ import json
 import time
 from datetime import timedelta
 
+import httpx
 import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
@@ -197,6 +198,25 @@ async def test_stale_profile_is_refreshed(client, real_auth):
     assert r.json()["display_name"] == "Ada King"
     assert r.json()["avatar_url"] is None
     assert real_auth["user_calls"] == 2
+
+
+async def test_a_stale_profile_does_when_clerk_is_down(client, real_auth, monkeypatch):
+    await client.get("/api/me", headers=cookie(make_token()))
+    async with SessionLocal() as session:
+        await session.execute(update(User).values(updated_at=utcnow() - timedelta(minutes=11)))
+        await session.commit()
+    asked = 0
+
+    async def down(clerk_user_id):
+        nonlocal asked
+        asked += 1
+        raise httpx.ConnectTimeout("no answer")
+
+    monkeypatch.setattr(clerk, "fetch_user", down)
+    for _ in range(2):
+        r = await client.get("/api/me", headers=cookie(make_token()))
+        assert (r.status_code, r.json()["username"]) == (200, "ada_l")
+    assert asked == 1  # and not again for a minute
 
 
 async def test_username_collision_gets_a_suffix(client, real_auth, make_user):

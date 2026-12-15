@@ -24,6 +24,7 @@ from app.services.clerk import ClerkProfile, InvalidToken, clerk, normalize_user
 log = logging.getLogger(__name__)
 
 PROFILE_MAX_AGE = timedelta(minutes=10)
+PROFILE_RETRY = timedelta(minutes=1)  # after Clerk could not be asked
 
 
 def _candidate_tokens(request: Request) -> list[str]:
@@ -83,7 +84,10 @@ async def get_or_create_user(session: AsyncSession, clerk_user_id: str) -> User:
             await session.commit()
         except httpx.HTTPError as exc:
             log.warning("could not refresh profile for %s: %s", clerk_user_id, exc)
-            await session.rollback()
+            # The copy here will do. Not asked again at once: a page in a 1v1 calls every second, and
+            # each call would wait for Clerk.
+            user.updated_at = utcnow() - PROFILE_MAX_AGE + PROFILE_RETRY
+            await session.commit()
     return user
 
 
