@@ -31,7 +31,7 @@ from app.services.visibility import sees_names
 router = APIRouter(prefix="/api/challenges", tags=["challenges"])
 
 LIFETIME = timedelta(hours=24)  # from when it is made, and again from when it is started
-COUNTDOWN = timedelta(seconds=4)  # long enough for the other browser to hear of the start
+COUNTDOWN = timedelta(seconds=4)  # 3, 2, 1, and a second for the other browser to hear of it
 # How long after the end a last score may still arrive. Then the result stands, whoever is missing.
 FINAL_GRACE = timedelta(seconds=5)
 # A player not heard from for this long is taken to have left the page.

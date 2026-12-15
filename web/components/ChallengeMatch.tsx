@@ -31,6 +31,10 @@ function StandingMark({ mine, theirs }: { mine: number; theirs: number }) {
   );
 }
 
+/** The countdown is 3, 2, 1. The server allows a second more (COUNTDOWN in challenges.py), in which the
+ *  other browser hears of the start; until the 3 there is only "Get ready". */
+const COUNT_FROM = 3;
+
 type Props = {
   seed: number;
   settings: GameSettings;
@@ -163,7 +167,7 @@ export function ChallengeMatch({ seed, settings: latest, startAt, savedScore, op
         <div className="flex h-16 shrink-0 items-center justify-center sm:h-20">
           {counting ? (
             <p key={clock.countdown} role="timer" className="label-in nums text-[40px] font-medium leading-tight text-accent-ink sm:text-[64px]" data-testid="countdown">
-              {clock.countdown || ""}
+              {clock.countdown <= COUNT_FROM && clock.countdown > 0 ? clock.countdown : ""}
             </p>
           ) : (
             <p
