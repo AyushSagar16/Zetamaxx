@@ -296,7 +296,7 @@ holds its invite link, who is shown a preview (below).
 `useChallenge.ts`): two players, the same seed, settings and seconds; whoever solves more wins.
 - **The link is the only way in.** `/challenge` (open to guests too) sets the duration, operations
   and ranges and makes the link, `/challenge/{code}`; it is reached from "1v1" in the header
-  only. No opponent is chosen and nobody is notified, so friends' and group members' menus do not
+  (and "New challenge" on a result) only. No opponent is chosen and nobody is notified, so friends' and group members' menus do not
   offer it: the host sends the link themselves. The first
   to accept, signed in or not, has the seat; then the host starts the game.
 - `/challenge` does not wait for Clerk: its form is laid out, unseen, from the first paint, so nothing
@@ -327,7 +327,14 @@ holds its invite link, who is shown a preview (below).
   browser and the API needs setting up for it. The game itself never waits for one.
 - The start is sent as milliseconds from now (`starts_in_ms`), never as a time of day, because
   the two browsers' clocks need not agree; `startMoment` takes off half the round trip.
-- The result is final when both last scores are in, or 5 seconds after the end without one.
+  A call that gets no answer is given up after 4 seconds, less than the 5 a last score has, so one
+  stuck request never stops the rest. Each tab also keeps its own count
+  (`zetamaxx.challengeProgress` in `sessionStorage`) for a reload between two calls.
+- The result is final when both last scores are in, or 5 seconds after the end without one. From
+  then both pages show the server's two scores, never their own count, or after a lost connection
+  both players could be told they won; the player whose answers came too late is told so.
+- A score is written in one conditional statement, and a higher one still counts after `done` until
+  those 5 seconds are over: the same player may have the page open twice.
 - The result's heading is in the same colours: `--ahead` for a win, `--danger` for a loss, the
   text colour for a draw or until the result is final.
 - **Rematch**: on the result either player asks, and the game starts (countdown included, no host
@@ -338,6 +345,7 @@ holds its invite link, who is shown a preview (below).
 - Neither player needs an account. One without is known by the token they got on making or
   accepting the challenge (`zetamaxx.challengeTokens` in `localStorage`, the last ten), and is
   called "Opponent" to the other (never "Guest": both may be one); anyone signed in by their account. A host with an account gets no token.
+  The guest's browser makes its token and keeps it before accepting, so a lost answer does not cost them the seat.
 - The screen is the ordinary game's, with the opponent's name and score beside the player's own and, in
   place of the dot between them, a mark: a green triangle up (ahead), a yellow dot (within one problem), a red
   triangle down (behind), in `--ahead`, `--even` and `--danger`. Hiding the score hides both

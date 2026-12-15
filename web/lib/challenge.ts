@@ -70,7 +70,10 @@ function readTokens(): Held[] {
 }
 
 export function saveToken(code: string, token: string): void {
-  held = [{ code, token }, ...readTokens().filter((one) => one.code !== code)].slice(0, TOKENS_KEPT);
+  const stored = readTokens();
+  // Storage that is full can be read but not written: what it lacks is only in `held`.
+  const unstored = held.filter((one) => !stored.some((other) => other.code === one.code));
+  held = [{ code, token }, ...[...unstored, ...stored].filter((one) => one.code !== code)].slice(0, TOKENS_KEPT);
   try {
     localStorage.setItem(TOKENS_KEY, JSON.stringify(held));
   } catch {
@@ -80,4 +83,37 @@ export function saveToken(code: string, token: string): void {
 
 export function readToken(code: string): string | null {
   return [...readTokens(), ...held].find((one) => one.code === code)?.token ?? null;
+}
+
+/** A token of this browser's own making, in the form the server makes them: 32 random bytes. It is
+ *  kept before it is sent, so a player whose "accepted" was lost on the way is still the one who accepted. */
+export function newToken(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return btoa(String.fromCharCode(...bytes))
+    .replaceAll("+", "-")
+    .replaceAll("/", "_")
+    .replaceAll("=", "");
+}
+
+// How far this tab's player has got in the game under way. The server hears of it once a second;
+// a page reloaded or come back to in between carries on from here.
+const PROGRESS_KEY = "zetamaxx.challengeProgress";
+
+export function saveProgress(code: string, round: number, score: number): void {
+  try {
+    sessionStorage.setItem(PROGRESS_KEY, JSON.stringify({ code, round, score }));
+  } catch {
+    // Blocked: the server's count will do.
+  }
+}
+
+export function readProgress(code: string, round: number): number {
+  try {
+    const saved: unknown = JSON.parse(sessionStorage.getItem(PROGRESS_KEY) ?? "null");
+    const { code: of, round: during, score } = (saved ?? {}) as Record<string, unknown>;
+    if (of === code && during === round && typeof score === "number" && Number.isInteger(score) && score > 0) return score;
+  } catch {
+    // Blocked or unreadable.
+  }
+  return 0;
 }

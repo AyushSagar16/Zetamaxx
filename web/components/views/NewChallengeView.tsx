@@ -2,7 +2,7 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { ActionBar } from "@/components/ActionBar";
 import { ChallengeSettings } from "@/components/ChallengeSettings";
 import { NarrowPage } from "@/components/layout";
@@ -19,7 +19,7 @@ export const FORM_WIDTH = "max-w-md";
 export function FormHeading({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
     <header>
-      <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h1>
+      <h1 className="text-xl font-semibold tracking-tight max-[343px]:text-lg sm:text-2xl">{title}</h1>
       <p className="mt-2 text-sm text-muted">{children}</p>
     </header>
   );
@@ -47,6 +47,7 @@ export function ChallengeForm({
   const [draft, setDraft] = useState(() => cloneSettings(initial));
   const problem = validateSettings(draft);
   const save = useMutation({
+    networkMode: "always", // offline it fails and says so, rather than waiting to go through by surprise
     mutationFn: () => {
       saveChallengeSettings(draft);
       return onSave(draft);
@@ -105,6 +106,14 @@ export function ChallengeForm({
 export function NewChallengeView() {
   const router = useRouter();
   const [leaving, leave] = useTransition();
+  // Whether this page is still the one on screen when the link is ready (left pages stay mounted).
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   const inBrowser = useSyncExternalStore(
     () => () => {},
     () => true,
@@ -120,10 +129,10 @@ export function NewChallengeView() {
           busy="Creating…"
           leaving={leaving}
           onSave={async (settings) => {
-            const { code, token } = await api<Challenge & { token: string | null }>("/challenges", { method: "POST", body: { settings } });
+            const { code, token } = await api<Challenge & { token: string | null }>("/challenges", { method: "POST", body: { settings }, signal: AbortSignal.timeout(10_000) });
             if (token) saveToken(code, token); // no account: this is what makes them the host
             // Scrolled as it is: the next page is about as tall, so its button comes up near this one.
-            leave(() => router.push(`/challenge/${code}`, { scroll: false }));
+            if (here.current) leave(() => router.push(`/challenge/${code}`, { scroll: false }));
           }}
         />
       </div>

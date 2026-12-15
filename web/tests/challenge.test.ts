@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { challengeLink, inviteTitle, nameInText, playerName, readToken, saveToken, sides, standing, startMoment } from "@/lib/challenge";
+import { describe, expect, it, vi } from "vitest";
+import { challengeLink, inviteTitle, nameInText, newToken, playerName, readProgress, readToken, saveProgress, saveToken, sides, standing, startMoment } from "@/lib/challenge";
 import { STANDARD } from "@/lib/settings";
 import type { Challenge } from "@/lib/types";
 
@@ -54,4 +54,18 @@ it("keeps the tokens of the last ten challenges", () => {
   saveToken("c5", "new");
   expect([readToken("c11"), readToken("c5"), readToken("c2")]).toEqual(["t11", "new", "t2"]);
   expect([readToken("c1"), readToken("other")]).toEqual([null, null]);
+});
+
+it("makes a token in the server's form", () => {
+  const made = Array.from({ length: 50 }, newToken);
+  expect(made.every((token) => /^[\w-]{43}$/.test(token))).toBe(true);
+  expect(new Set(made).size).toBe(50);
+});
+
+it("remembers how far a game had got, for that game only", () => {
+  const kept = new Map<string, string>();
+  vi.stubGlobal("sessionStorage", { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => kept.set(key, value) });
+  saveProgress("abc", 2, 7);
+  expect([readProgress("abc", 2), readProgress("abc", 1), readProgress("xyz", 2)]).toEqual([7, 0, 0]);
+  vi.unstubAllGlobals();
 });

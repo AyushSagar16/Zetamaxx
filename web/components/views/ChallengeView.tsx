@@ -16,7 +16,7 @@ import { NarrowPage } from "@/components/layout";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { CheckIcon as TickIcon } from "@/components/ui/icons";
 import { ApiError, errorMessage } from "@/lib/api";
-import { challengeLink, inviteTitle, nameInText, playerName, sides } from "@/lib/challenge";
+import { challengeLink, inviteTitle, nameInText, playerName, readProgress, sides } from "@/lib/challenge";
 import type { SolvedProblem } from "@/lib/engine";
 import { useMe } from "@/lib/hooks";
 import type { Challenge } from "@/lib/types";
@@ -145,6 +145,7 @@ function Lobby({
   const { opponent } = sides(challenge);
   const action = useMutation({
     mutationFn: act,
+    networkMode: "always", // offline it fails and says so, rather than waiting to go through by surprise
     onError: refresh, // someone else may have just taken the seat, or the settings changed: the page then shows it
   });
 
@@ -253,14 +254,16 @@ function RematchButton({ asked, wanted, disabled, onAsk }: { asked: boolean; wan
 
 /** How it ended, and the way to another: a rematch starts as soon as both have asked for one. */
 function ChallengeResult({ challenge, played, act }: { challenge: Challenge; played: Played | null; act: (action: "rematch") => Promise<void> }) {
-  const rematch = useMutation({ mutationFn: () => act("rematch") });
+  const rematch = useMutation({ mutationFn: () => act("rematch"), networkMode: "always" });
   const { me, opponent } = sides(challenge);
   const name = nameInText(opponent!);
   const Name = nameInText(opponent!, true);
-  // The page's own count until the server has it.
-  const mine = Math.max(me!.score, played?.score ?? 0);
-  const theirs = opponent!.score;
   const final = challenge.phase === "finished";
+  // The page's own count until the result is final. Then it is the server's for both players, or
+  // after a lost connection each could be told they won.
+  const counted = played?.score ?? 0;
+  const mine = final ? me!.score : Math.max(me!.score, counted);
+  const theirs = opponent!.score;
   const by = Math.abs(mine - theirs);
   const title = !final ? "Time's up" : mine === theirs ? "It's a draw" : mine > theirs ? "You won" : `${playerName(opponent!)} won`;
   return (
@@ -282,6 +285,7 @@ function ChallengeResult({ challenge, played, act }: { challenge: Challenge; pla
           problems={played?.problems ?? []}
           status={
             rematch.isError ? <span className="text-danger">{errorMessage(rematch.error)}</span>
+            : final && counted > mine ? <span>Your connection dropped, so {counted - mine === 1 ? "your last answer" : `your last ${counted - mine} answers`} didn&apos;t count.</span>
             : final && !opponent!.here ? <span>{Name} has left the page</span>
             : me!.rematch ? <span>Waiting for {name} to accept the rematch…</span>
             : opponent!.rematch ? <span className="font-medium text-text">{Name} wants a rematch</span>
@@ -365,7 +369,7 @@ function ChallengePage({ code }: { code: string }) {
         seed={seed}
         settings={challenge.settings}
         startAt={startAt}
-        savedScore={me!.score}
+        savedScore={Math.max(me!.score, readProgress(code, round))}
         opponent={opponent!}
         onScore={(score) => report(round, score)}
         onFinish={(score, problems) => {

@@ -44,7 +44,7 @@ type Props = {
   settings: GameSettings;
   /** When the clock starts, as a `performance.now()` reading; before it, the countdown shows. */
   startAt: number;
-  /** The score the server has for this player. More than 0 when the page was reloaded during the game. */
+  /** How far this player had got. More than 0 when the page was reloaded or left during the game. */
   savedScore: number;
   opponent: ChallengePlayer;
   onScore: (score: number) => void;
@@ -67,7 +67,7 @@ export function ChallengeMatch({ seed, settings: latest, startAt, savedScore, op
   const engineRef = useRef<GameEngine | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
-  const first = useRef({ savedScore, onFinish });
+  const first = useRef({ savedScore, onScore, onFinish });
   useEffect(() => {
     first.current.onFinish = onFinish;
   }, [onFinish]);
@@ -83,6 +83,7 @@ export function ChallengeMatch({ seed, settings: latest, startAt, savedScore, op
         for (let i = 0; i < first.current.savedScore; i++) engine.submit(String(engine.current.answer), now);
         engineRef.current = engine;
         setView({ display: engine.current.display, score: engine.score });
+        if (engine.score > 0) first.current.onScore(engine.score); // the server may not have had all of it
       }
       const seconds = countdown > 0 ? settings.duration : displaySeconds(engineRef.current?.remaining(now) ?? 0);
       setClock((shown) => (shown.seconds === seconds && shown.countdown === countdown ? shown : { seconds, countdown }));
