@@ -15,7 +15,7 @@ import { NarrowPage } from "@/components/layout";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { CheckIcon as TickIcon } from "@/components/ui/icons";
 import { ApiError, errorMessage } from "@/lib/api";
-import { challengeLink, inviteTitle, playerName, sides } from "@/lib/challenge";
+import { challengeLink, inviteTitle, nameInText, playerName, sides } from "@/lib/challenge";
 import type { SolvedProblem } from "@/lib/engine";
 import { useMe } from "@/lib/hooks";
 import type { Challenge } from "@/lib/types";
@@ -132,7 +132,6 @@ function Lobby({
     mutationFn: act,
     onError: refresh, // someone else may have just taken the seat, or the settings changed: the page then shows it
   });
-  const hostName = playerName(host);
 
   let title = inviteTitle(host);
   let line = "Same problems, same time. Whoever solves more wins.";
@@ -140,8 +139,8 @@ function Lobby({
     title = "Send your opponent the link";
     line = "Whoever accepts first plays you.";
   } else if (role === "host") {
-    title = `${playerName(opponent!)} accepted`;
-    line = opponent!.here ? "Start whenever you're ready." : `${playerName(opponent!)} may have closed the page. If you start now, they could miss it.`;
+    title = `${nameInText(opponent!, true)} accepted`;
+    line = opponent!.here ? "Start whenever you're ready." : `${nameInText(opponent!, true)} may have closed the page. If you start now, they could miss it.`;
   } else if (role === "guest") {
     title = "You're in";
     line = "An answer counts the moment it is right, with no Enter.";
@@ -160,7 +159,7 @@ function Lobby({
           {role === "guest" && (
             // Where the button was, and its size, so accepting moves nothing.
             <p className="flex h-11 items-center justify-center rounded-lg bg-accent/10 px-4 text-sm font-medium text-accent-ink">
-              <span className="truncate">Waiting for {hostName} to start…</span>
+              <span className="truncate">Waiting for {nameInText(host)} to start…</span>
             </p>
           )}
           {role === null && (
@@ -233,13 +232,14 @@ function RematchButton({ asked, wanted, disabled, onAsk }: { asked: boolean; wan
 function ChallengeResult({ challenge, played, act }: { challenge: Challenge; played: Played | null; act: (action: "rematch") => Promise<void> }) {
   const rematch = useMutation({ mutationFn: () => act("rematch") });
   const { me, opponent } = sides(challenge);
-  const name = playerName(opponent!);
+  const name = nameInText(opponent!);
+  const Name = nameInText(opponent!, true);
   // The page's own count until the server has it.
   const mine = Math.max(me!.score, played?.score ?? 0);
   const theirs = opponent!.score;
   const final = challenge.phase === "finished";
   const by = Math.abs(mine - theirs);
-  const title = !final ? "Time's up" : mine === theirs ? "It's a draw" : mine > theirs ? "You won" : `${name} won`;
+  const title = !final ? "Time's up" : mine === theirs ? "It's a draw" : mine > theirs ? "You won" : `${playerName(opponent!)} won`;
   return (
     <main className="mx-auto w-full max-w-content flex-1 px-4 pb-10">
       <section className="fade-in mx-auto mt-[10vh] w-full max-w-xl" aria-label="Results">
@@ -259,9 +259,9 @@ function ChallengeResult({ challenge, played, act }: { challenge: Challenge; pla
           problems={played?.problems ?? []}
           status={
             rematch.isError ? <span className="text-danger">{errorMessage(rematch.error)}</span>
-            : final && !opponent!.here ? <span>{name} has left the page</span>
+            : final && !opponent!.here ? <span>{Name} has left the page</span>
             : me!.rematch ? <span>Waiting for {name} to accept the rematch…</span>
-            : opponent!.rematch ? <span className="font-medium text-text">{name} wants a rematch</span>
+            : opponent!.rematch ? <span className="font-medium text-text">{Name} wants a rematch</span>
             : <span>1v1 games aren&apos;t saved to your match history.</span>
           }
           actions={

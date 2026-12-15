@@ -1,14 +1,14 @@
 import { Avatar } from "@/components/Avatar";
-import { playerName } from "@/lib/challenge";
+import { pictured, playerName } from "@/lib/challenge";
 import type { ChallengePlayer } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 /** One player's result: their picture over their name and their score. */
-function Side({ player, name, score }: { player: ChallengePlayer; name: string; score: number }) {
+function Side({ player, mine = false, score }: { player: ChallengePlayer; mine?: boolean; score: number }) {
   return (
     <div className="flex min-w-0 flex-col items-center text-center">
-      <Avatar user={player.user ?? { username: "Guest", display_name: null, avatar_url: null }} size={56} />
-      <p className="mt-2 max-w-full truncate text-sm font-medium">{name}</p>
+      <Avatar user={pictured(player, mine)} size={56} />
+      <p className="mt-2 max-w-full truncate text-sm font-medium">{mine ? "You" : playerName(player)}</p>
       <p className="nums mt-6 text-5xl font-medium leading-none sm:text-6xl">{score}</p>
     </div>
   );
@@ -28,9 +28,9 @@ export function Versus({
 }) {
   return (
     <div className={cn("grid grid-cols-[1fr_auto_1fr] gap-3", className)}>
-      <Side player={me} name="You" score={scores.mine} />
+      <Side player={me} mine score={scores.mine} />
       <span className="pt-4.5 text-sm text-muted">vs</span>
-      <Side player={opponent} name={playerName(opponent)} score={scores.theirs} />
+      <Side player={opponent} score={scores.theirs} />
     </div>
   );
 }

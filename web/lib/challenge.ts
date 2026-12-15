@@ -1,6 +1,6 @@
 // The parts of a 1v1 that need neither React nor the network.
 
-import type { Challenge, ChallengePlayer } from "./types";
+import type { Challenge, ChallengePlayer, UserBrief } from "./types";
 
 /** Within this many problems of each other, two players are about even. */
 const EVEN_WITHIN = 1;
@@ -24,8 +24,20 @@ export function sides({ role, host, guest }: Challenge): { me: ChallengePlayer |
   return role === "host" ? { me: host, opponent: guest } : { me: guest, opponent: host };
 }
 
+/** The other player's name, where it stands alone. One without an account is "Opponent", not
+ *  "Guest": whoever is reading may be a guest too. */
 export function playerName(player: ChallengePlayer): string {
-  return player.user ? player.user.display_name || player.user.username : "Guest";
+  return player.user ? player.user.display_name || player.user.username : "Opponent";
+}
+
+/** The other player's name inside a sentence, or at its start. */
+export function nameInText(player: ChallengePlayer, start = false): string {
+  return player.user ? playerName(player) : start ? "Your opponent" : "your opponent";
+}
+
+/** Whose picture to show for a player: one without an account has only letters for it. */
+export function pictured(player: ChallengePlayer, mine: boolean): UserBrief {
+  return player.user ?? { username: mine ? "Guest" : "Opponent", display_name: null, avatar_url: null };
 }
 
 /** What an invitation says. A host without an account has no name to give. */

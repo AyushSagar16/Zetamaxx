@@ -299,6 +299,8 @@ holds its invite link, who is shown a preview (below).
   from "Challenge to a 1v1" in a friend's or group member's three-dot menu. Those menus do not
   fill in the opponent, and nobody is notified: the host sends the link themselves. The first
   to accept, signed in or not, has the seat; then the host starts the game.
+- `/challenge` does not wait for Clerk: its form is laid out, unseen, from the first paint, so nothing
+  moves as it loads.
 - Neither page puts its settings in a card: they lie on the page (`ChallengeSettings.tsx`), the
   time picked from a row of large numbers and each operation on a line with its ranges, every
   line running from the column's left edge to its right. The lobby has the same
@@ -327,7 +329,7 @@ holds its invite link, who is shown a preview (below).
   The button turns into a tinted "Requested" with a tick, and keeps one width whatever it says.
 - Neither player needs an account. One without is known by the token they got on making or
   accepting the challenge (`zetamaxx.challengeTokens` in `localStorage`, the last ten), and is
-  called "Guest"; anyone signed in by their account. A host with an account gets no token.
+  called "Opponent" to the other (never "Guest": both may be one); anyone signed in by their account. A host with an account gets no token.
 - The screen is the ordinary game's, with the opponent's name and score beside the player's own and, in
   place of the dot between them, a mark: a green triangle up (ahead), a yellow dot (within one problem), a red
   triangle down (behind), in `--ahead`, `--even` and `--danger`. Hiding the score hides both

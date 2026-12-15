@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/Avatar";
 import { problemsOf } from "@/components/StartScreen";
-import { playerName } from "@/lib/challenge";
+import { pictured, playerName } from "@/lib/challenge";
 import { OPS, OP_LABELS, type GameSettings } from "@/lib/settings";
 import type { Challenge, ChallengePlayer } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -25,15 +25,15 @@ function Section({ title, aside, children }: { title: string; aside?: ReactNode;
 }
 
 /** One seat. With nobody in it, a dashed circle stands where the picture will be. */
-function PlayerRow({ player, name, status }: { player: ChallengePlayer | null; name: string; status: string }) {
+function PlayerRow({ player, mine, status }: { player: ChallengePlayer | null; mine: boolean; status: string }) {
   return (
     <li className="flex h-15 items-center gap-3">
       {player ? (
-        <Avatar user={player.user ?? { username: "Guest", display_name: null, avatar_url: null }} size={36} />
+        <Avatar user={pictured(player, mine)} size={36} />
       ) : (
         <span aria-hidden="true" className="h-9 w-9 shrink-0 rounded-full border border-dashed border-muted" />
       )}
-      <span className={cn("min-w-0 flex-1 truncate font-medium", !player && "text-muted")}>{name}</span>
+      <span className={cn("min-w-0 flex-1 truncate font-medium", !player && "text-muted")}>{mine ? "You" : player ? playerName(player) : "Opponent"}</span>
       <span className="shrink-0 text-muted">{status}</span>
     </li>
   );
@@ -44,11 +44,11 @@ export function PlayersList({ challenge: { role, host, guest } }: { challenge: C
   const status = (player: ChallengePlayer) => (player.here ? "Ready" : "Not on this page");
   return (
     <Section title="Players">
-      <PlayerRow player={host} name={role === "host" ? "You" : playerName(host)} status={role === "host" ? "Ready" : status(host)} />
+      <PlayerRow player={host} mine={role === "host"} status={role === "host" ? "Ready" : status(host)} />
       {guest ? (
-        <PlayerRow player={guest} name={role === "guest" ? "You" : playerName(guest)} status={role === "guest" ? "Ready" : status(guest)} />
+        <PlayerRow player={guest} mine={role === "guest"} status={role === "guest" ? "Ready" : status(guest)} />
       ) : (
-        <PlayerRow player={null} name={role === "host" ? "Your opponent" : "You"} status={role === "host" ? "Waiting…" : "Invited"} />
+        <PlayerRow player={null} mine={role !== "host"} status={role === "host" ? "Waiting…" : "Invited"} />
       )}
     </Section>
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { challengeLink, inviteTitle, playerName, readToken, saveToken, sides, standing, startMoment } from "@/lib/challenge";
+import { challengeLink, inviteTitle, nameInText, playerName, readToken, saveToken, sides, standing, startMoment } from "@/lib/challenge";
 import { STANDARD } from "@/lib/settings";
 import type { Challenge } from "@/lib/types";
 
@@ -32,7 +32,8 @@ describe("sides", () => {
   });
 
   it("names a player without an account", () => {
-    expect([playerName(host), playerName(guest)]).toEqual(["Ada L", "Guest"]);
+    expect([playerName(host), playerName(guest)]).toEqual(["Ada L", "Opponent"]);
+    expect([nameInText(host), nameInText(guest), nameInText(guest, true)]).toEqual(["Ada L", "your opponent", "Your opponent"]);
     expect([inviteTitle(host), inviteTitle(guest)]).toEqual(["Ada L challenged you to a 1v1", "You've been challenged to a 1v1"]);
   });
 });
