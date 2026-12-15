@@ -3,10 +3,10 @@
 import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChallengeMatch } from "@/components/ChallengeMatch";
 import { ChallengeTerms } from "@/components/ChallengeSettings";
-import { CopyField } from "@/components/CopyField";
+import { CheckIcon } from "@/components/FriendButton";
 import { ResultsDetails } from "@/components/Results";
 import { Skeleton } from "@/components/Skeleton";
 import { Versus } from "@/components/Versus";
@@ -57,6 +57,40 @@ function Notice({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+/** The button that copies the link. The link itself is not shown, unless the browser keeps the
+ *  clipboard from the page: then it is written out under the button, to be copied by hand. */
+function CopyLink({ link }: { link: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "blocked">("idle");
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const copy = async () => {
+    clearTimeout(timer.current);
+    try {
+      await navigator.clipboard.writeText(link);
+      setState("copied");
+      timer.current = setTimeout(() => setState("idle"), 1500);
+    } catch {
+      setState("blocked");
+    }
+  };
+  return (
+    <div className="mt-6">
+      <Button variant="primary" className={ACTION} onClick={copy} data-testid="copy-link">
+        {state === "copied" && <CheckIcon />}
+        {state === "copied" ? "Link copied" : "Copy link"}
+      </Button>
+      <span role="status" className="sr-only">
+        {state === "copied" ? "Challenge link copied" : ""}
+      </span>
+      {state === "blocked" && (
+        <p className="mt-3 text-center text-sm text-muted">
+          Your browser blocked copying. Here is the link:
+          <span className="mt-1 block select-all text-text [overflow-wrap:anywhere]">{link}</span>
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** Everything before the game: the link for the host to send, the challenge for whoever opens
  *  it, and the wait for the host once it is accepted. */
 function Lobby({ challenge, act, refresh }: { challenge: Challenge; act: (action: "accept" | "start") => Promise<void>; refresh: () => void }) {
@@ -82,10 +116,11 @@ function Lobby({ challenge, act, refresh }: { challenge: Challenge; act: (action
           <h1 className="mt-1 text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">{title}</h1>
         </header>
 
+        {role === "host" && phase === "open" && <CopyLink link={challengeLink(window.location.origin, code)} />}
+
         <Versus me={me} opponent={opponent} isPlayer={role !== null} className="mt-8" />
 
         <div className="mt-6">
-          {role === "host" && phase === "open" && <CopyField label="Challenge link" value={challengeLink(window.location.origin, code)} />}
           {role === "host" && phase === "ready" && (
             <>
               <Button variant="primary" autoFocus className={ACTION} disabled={action.isPending} onClick={() => action.mutate("start")} data-testid="start-challenge">
