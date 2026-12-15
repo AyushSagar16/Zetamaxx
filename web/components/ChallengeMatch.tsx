@@ -11,10 +11,13 @@ import { digitsOnly, displaySeconds } from "@/lib/timer";
 import type { ChallengePlayer } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+// Each is drawn on a 12-unit square so that it looks level with the words beside it, which are mostly
+// small letters: their middle is a little below that of the capitals and figures. A triangle's weight is
+// towards its base, so the one pointing down sits lower in the square and the one pointing up does not.
 const STANDINGS: Record<Standing, { label: string; colour: string; shape: string }> = {
   ahead: { label: "You're ahead", colour: "text-ahead", shape: "M6 2 11 10H1Z" },
-  even: { label: "About even", colour: "text-even", shape: "M6 2a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z" },
-  behind: { label: "You're behind", colour: "text-danger", shape: "M6 10 1 2h10Z" },
+  even: { label: "About even", colour: "text-even", shape: "M6 2.6a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z" },
+  behind: { label: "You're behind", colour: "text-danger", shape: "M6 11.2 1 3.2h10Z" },
 };
 
 /** How the player is doing: green and up when ahead, a yellow dot when about even, red and down
@@ -22,7 +25,8 @@ const STANDINGS: Record<Standing, { label: string; colour: string; shape: string
 function StandingMark({ mine, theirs }: { mine: number; theirs: number }) {
   const { label, colour, shape } = STANDINGS[standing(mine, theirs)];
   return (
-    <span title={label} className={cn("flex shrink-0 transition-colors duration-150", colour)} data-testid="standing">
+    // Pulled 1px to the left: a figure leaves more empty room beside it than a letter does.
+    <span title={label} className={cn("-ml-px flex shrink-0 transition-colors duration-150", colour)} data-testid="standing">
       <svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor" stroke="currentColor" strokeWidth="1" strokeLinejoin="round" aria-hidden="true">
         <path d={shape} />
       </svg>
