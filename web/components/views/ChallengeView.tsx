@@ -252,7 +252,7 @@ function ChallengeResult({ challenge, played, act }: { challenge: Challenge; pla
   const by = Math.abs(mine - theirs);
   const title = !final ? "Time's up" : mine === theirs ? "It's a draw" : mine > theirs ? "You won" : `${playerName(opponent!)} won`;
   return (
-    <main className="mx-auto w-full max-w-content flex-1 px-4 pb-10">
+    <main className="mx-auto w-full max-w-content flex-1 px-6 pb-10">
       <section className="fade-in mx-auto mt-[10vh] w-full max-w-xl" aria-label="Results">
         <header className="text-center" aria-live="polite">
           <h1

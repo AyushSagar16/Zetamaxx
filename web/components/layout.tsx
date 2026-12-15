@@ -36,7 +36,7 @@ export function NarrowPage({
   return (
     <main
       className={cn(
-        "mx-auto flex w-full max-w-content flex-1 flex-col items-center px-4",
+        "mx-auto flex w-full max-w-content flex-1 flex-col items-center px-6",
         fromTop ? "pb-10 pt-[clamp(2rem,6vh,6rem)]" : "justify-center pb-24 pt-8 [@media(max-height:900px)]:pb-12",
       )}
       aria-busy={busy || undefined}
