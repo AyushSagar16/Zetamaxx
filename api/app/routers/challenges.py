@@ -45,6 +45,10 @@ class ChallengeIn(BaseModel):
     settings: GameSettings
 
 
+class AcceptIn(BaseModel):
+    settings: GameSettings | None = None  # what the player was shown
+
+
 class TokenIn(BaseModel):
     token: str | None = Field(None, max_length=64)
 
@@ -163,15 +167,40 @@ async def get_challenge(
     return _out(challenge, _role(challenge, user, None), user)
 
 
+@router.patch("/{code}", response_model=ChallengeOut)
+async def change_settings(
+    code: str, body: ChallengeIn, user: User = Depends(require_user), session: AsyncSession = Depends(get_session)
+):
+    """New settings under the same link, for as long as nobody has accepted the old ones."""
+    challenge = await _load(session, code)
+    if _role(challenge, user, None) != "host":
+        raise forbidden("Only the player who made this challenge can change it")
+    changed = await session.execute(
+        update(Challenge)
+        .where(Challenge.id == challenge.id, Challenge.guest_token.is_(None))
+        .values(settings=body.settings.as_dict())
+    )
+    await session.commit()
+    if changed.rowcount == 0:
+        raise APIError(409, "already_accepted", "Your opponent has already accepted, so the settings are fixed")
+    return _out(await _load(session, code), "host", user)
+
+
 @router.post("/{code}/accept", response_model=AcceptOut)
 async def accept_challenge(
-    code: str, user: User | None = Depends(optional_user), session: AsyncSession = Depends(get_session)
+    code: str,
+    body: AcceptIn | None = None,
+    user: User | None = Depends(optional_user),
+    session: AsyncSession = Depends(get_session),
 ):
     challenge = await _load(session, code)
     role = _role(challenge, user, None)
     if role == "host":
         raise APIError(409, "own_challenge", "This is your own challenge. Send the link to someone else")
     if role is None:
+        # The host can change the settings until someone accepts. Nobody is held to ones they did not see.
+        if body and body.settings and challenge.guest_token is None and body.settings.as_dict() != challenge.settings:
+            raise APIError(409, "settings_changed", "The settings have just changed. Take a look and accept again")
         # Only a free seat is taken, so of two people accepting at once one gets it.
         taken = await session.execute(
             update(Challenge)

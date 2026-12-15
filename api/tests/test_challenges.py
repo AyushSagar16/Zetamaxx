@@ -194,3 +194,25 @@ async def test_a_rematch_does_not_start_without_someone_who_left(client, make_us
     # Back on the page, they can ask again; by then the host has been calling all along.
     await sync(client, code, ada)
     assert (await ask(client, code, token=token)).json()["round"] == 2
+
+
+async def test_settings_can_change_until_someone_accepts(client, make_user):
+    ada, alan = await make_user("ada"), await make_user("alan")
+    code = await create(client, ada)
+
+    async def change(settings, user):
+        return await client.patch(f"/api/challenges/{code}", json={"settings": settings}, headers=headers(user))
+
+    assert (await change(STANDARD, alan)).status_code == 403
+    assert (await change(STANDARD, None)).status_code == 401
+    changed = (await change(STANDARD, ada)).json()
+    assert (changed["code"], changed["settings"], changed["phase"]) == (code, STANDARD, "open")
+
+    # Someone still looking at the old settings is shown the new ones before they are in.
+    url = f"/api/challenges/{code}/accept"
+    stale = await client.post(url, json={"settings": SHORT}, headers=auth(alan))
+    assert stale.json()["error"]["code"] == "settings_changed"
+    assert (await client.post(url, json={"settings": STANDARD}, headers=auth(alan))).status_code == 200
+
+    assert (await change(SHORT, ada)).json()["error"]["code"] == "already_accepted"
+    assert (await sync(client, code, ada))["settings"] == STANDARD
