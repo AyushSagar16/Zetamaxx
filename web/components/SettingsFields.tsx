@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 
 /** What sits under each operation's name: ranges of its own (shared with the operation that
  *  reverses it), or a note naming the operation it reverses. */
-const ROWS = [
+export const ROWS = [
   { op: "add", sharedWith: "sub" },
   { op: "sub", reverses: "add" },
   { op: "mul", sharedWith: "div" },
@@ -26,7 +26,7 @@ const ROWS = [
 ] as const;
 
 /** A plus or a times sign drawn to one size and weight; the font's own two glyphs differ. */
-function SignIcon({ op }: { op: "add" | "mul" }) {
+export function SignIcon({ op }: { op: "add" | "mul" }) {
   return (
     <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" className="mx-2.5 shrink-0 text-text sm:mx-3.5">
       <path d={op === "add" ? "M8 3v10M3 8h10" : "M4 4l8 8M12 4l-8 8"} />
@@ -38,8 +38,16 @@ function rangeIsValid([lo, hi]: Range): boolean {
   return Number.isInteger(lo) && Number.isInteger(hi) && lo >= RANGE_MIN && hi <= RANGE_MAX && lo <= hi;
 }
 
+/** Ranges lock when neither operation that uses them is on. A mistake in them still blocks
+ *  saving (the server checks every range), so it stays editable and marked. */
+export function rangesLocked(row: (typeof ROWS)[number], settings: GameSettings): boolean {
+  if (!("sharedWith" in row)) return false;
+  const { a, b } = settings[row.op];
+  return !settings.ops[row.op] && !settings.ops[row.sharedWith] && rangeIsValid(a) && rangeIsValid(b);
+}
+
 /** One range, written the way the problem reads: "( 2 to 100 )". Only the numbers have boxes. */
-function RangeFields({
+export function RangeFields({
   label,
   value,
   disabled,
@@ -93,8 +101,8 @@ function RangeFields({
 /** A checkbox with its name beside it, as one label. */
 export const CHECK_LABEL = "mb-0 flex w-fit items-center gap-2.5 text-sm font-medium text-text";
 
-/** A game's settings, to be edited: its duration, the operations and their number ranges. Used by
- *  the settings window and by the page that makes a challenge. What is typed can be invalid for
+/** A game's settings, to be edited: its duration, the operations and their number ranges. The
+ *  settings window's form; a 1v1's page lays the same parts out itself (ChallengeSettings). What is typed can be invalid for
  *  a moment; whoever uses this checks it (`validateSettings`) and says what is wrong. */
 export function SettingsFields({ settings: draft, onChange }: { settings: GameSettings; onChange: (next: GameSettings) => void }) {
   const update = (change: (next: GameSettings) => void) => {
@@ -131,10 +139,7 @@ export function SettingsFields({ settings: draft, onChange }: { settings: GameSe
       <ul aria-labelledby="settings-operations" className="space-y-5">
         {ROWS.map((row) => {
           const on = draft.ops[row.op];
-          // Ranges lock when neither operation that uses them is on. A mistake in them still
-          // blocks saving (the server checks every range), so it stays editable and marked.
-          const locked =
-            "sharedWith" in row && !on && !draft.ops[row.sharedWith] && rangeIsValid(draft[row.op].a) && rangeIsValid(draft[row.op].b);
+          const locked = rangesLocked(row, draft);
           return (
             <li key={row.op}>
               <Label className={CHECK_LABEL}>

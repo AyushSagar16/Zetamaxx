@@ -4,11 +4,10 @@ import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { ChallengeSettings, SECTION } from "@/components/ChallengeSettings";
 import { Skeleton } from "@/components/Skeleton";
-import { SettingsFields } from "@/components/SettingsFields";
 import { NarrowPage } from "@/components/layout";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { api, errorMessage } from "@/lib/api";
 import { useMe } from "@/lib/hooks";
 import { readChallengeSettings, saveChallengeSettings } from "@/lib/prefs";
@@ -16,12 +15,12 @@ import { STANDARD, cloneSettings, isStandard, validateSettings } from "@/lib/set
 import type { Challenge } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-/** The settings window's width: the number ranges of one operation fit on one line. */
-const WIDTH = "max-w-[26rem]";
+/** Wide enough for an operation, with both its ranges, to be one line beside the section's name. */
+const WIDTH = "max-w-2xl";
 
 function Heading() {
   return (
-    <header className="text-center">
+    <header>
       <h1 className="text-2xl font-semibold tracking-tight">Start a 1v1</h1>
       <p className="mt-2 text-sm text-muted">You both get the same problems and the same time. Whoever solves more wins.</p>
     </header>
@@ -46,25 +45,28 @@ function ChallengeForm() {
         if (!problem && !create.isPending) create.mutate();
       }}
     >
-      <Card className="mt-6">
-        <SettingsFields settings={draft} onChange={setDraft} />
-        {/* Always there, one line tall even when empty, so nothing moves when it is needed. */}
-        <p role="alert" className="mt-3 min-h-5 text-sm text-danger">
-          {problem ?? (create.isError ? errorMessage(create.error) : null)}
-        </p>
-        <div className="mt-1 flex items-center justify-between gap-3">
-          {isStandard(draft) ? (
-            <span />
-          ) : (
-            <Button variant="link" size="sm" className="px-0 text-xs" onClick={() => setDraft(cloneSettings(STANDARD))}>
-              Reset to standard
-            </Button>
-          )}
-          <Button type="submit" variant="primary" disabled={!!problem || create.isPending}>
-            {create.isPending ? "Creating…" : "Create challenge link"}
-          </Button>
+      <div className="mt-8">
+        <ChallengeSettings settings={draft} onChange={setDraft} />
+        {/* The button stands under the settings, in their column. */}
+        <div className={SECTION}>
+          <div className="sm:col-start-2">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+              <Button type="submit" variant="primary" disabled={!!problem || create.isPending}>
+                {create.isPending ? "Creating…" : "Create challenge link"}
+              </Button>
+              {!isStandard(draft) && (
+                <Button variant="link" size="sm" className="px-0" onClick={() => setDraft(cloneSettings(STANDARD))}>
+                  Reset
+                </Button>
+              )}
+            </div>
+            {/* Always there, one line tall even when empty, so nothing moves when it is needed. */}
+            <p role="alert" className="mt-3 min-h-5 text-sm text-danger">
+              {problem ?? (create.isError ? errorMessage(create.error) : null)}
+            </p>
+          </div>
         </div>
-      </Card>
+      </div>
     </form>
   );
 }
@@ -77,7 +79,18 @@ export function NewChallengeView() {
     return (
       <NarrowPage busy className={WIDTH}>
         <Heading />
-        <Skeleton className="mt-6 h-112 rounded-card" />
+        <div className="mt-8" aria-hidden="true">
+          <div className={SECTION}>
+            <Skeleton className="h-10 w-72 sm:col-start-2 sm:h-12" />
+          </div>
+          <div className={SECTION}>
+            <div className="space-y-4 sm:col-start-2">
+              {[0, 1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-7 w-full max-w-md" />
+              ))}
+            </div>
+          </div>
+        </div>
       </NarrowPage>
     );
   }
@@ -88,7 +101,7 @@ export function NewChallengeView() {
         {isSignedIn ? (
           <ChallengeForm />
         ) : (
-          <div className="mt-6 text-center">
+          <div className="mt-6">
             <Link href={`/sign-in?redirect_url=${encodeURIComponent("/challenge")}`} className={cn(buttonVariants({ variant: "primary" }))}>
               Sign in to challenge someone
             </Link>

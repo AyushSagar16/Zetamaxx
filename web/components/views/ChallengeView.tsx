@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { ChallengeMatch } from "@/components/ChallengeMatch";
+import { ChallengeTerms } from "@/components/ChallengeSettings";
 import { CopyField } from "@/components/CopyField";
 import { ResultsDetails } from "@/components/Results";
 import { Skeleton } from "@/components/Skeleton";
-import { ProblemsCard } from "@/components/StartScreen";
 import { Versus } from "@/components/Versus";
 import { NarrowPage } from "@/components/layout";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -20,7 +20,7 @@ import type { Challenge } from "@/lib/types";
 import { useChallenge } from "@/lib/useChallenge";
 import { cn } from "@/lib/utils";
 
-/** The page's one button, as wide as the card under it. */
+/** The page's one button, as wide as the column. */
 const ACTION = "h-11 w-full rounded-card";
 const LINK = "text-accent-ink underline-offset-4 hover:underline";
 
@@ -33,7 +33,8 @@ export function ChallengeSkeleton() {
         <Skeleton className="mt-8 h-24 w-full" />
       </div>
       <Skeleton className="mt-6 h-11 rounded-card" />
-      <Skeleton className="mt-6 h-40 rounded-card" />
+      <Skeleton className="mx-auto mt-10 h-10 w-32" />
+      <Skeleton className="mx-auto mt-3 h-10 w-44" />
     </NarrowPage>
   );
 }
@@ -123,15 +124,12 @@ function Lobby({ challenge, act, refresh }: { challenge: Challenge; act: (action
           )}
         </div>
 
-        <ProblemsCard settings={settings} withLength className="mt-6" />
-        <p className="mt-4 text-center text-xs leading-5 text-muted">
+        <ChallengeTerms settings={settings} className="mt-10" />
+        <p className="mt-6 text-center text-xs leading-5 text-muted">
           {role === "host" && phase === "open" ? (
-            <>
-              Keep this page open: you start the game once they accept.
-              <Link href="/challenge" className={cn(LINK, "mx-auto mt-1 block w-fit")}>
-                Change settings
-              </Link>
-            </>
+            <Link href="/challenge" className={LINK}>
+              Change settings
+            </Link>
           ) : (
             "You both get the same problems. An answer counts the moment it is right, with no Enter."
           )}
