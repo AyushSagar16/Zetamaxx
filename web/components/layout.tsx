@@ -22,7 +22,7 @@ export function PageShell({ title, actions, children }: { title?: ReactNode; act
  *  middle (more room is kept under it than over it): dead centre reads as too low. */
 export function NarrowPage({ children, busy = false, className }: { children: ReactNode; busy?: boolean; className?: string }) {
   return (
-    <main className="mx-auto flex w-full max-w-content flex-1 flex-col items-center justify-center px-4 pb-24 pt-8" aria-busy={busy || undefined}>
+    <main className="mx-auto flex w-full max-w-content flex-1 flex-col items-center justify-center px-4 pb-24 pt-8 [@media(max-height:900px)]:pb-12" aria-busy={busy || undefined}>
       <div className={cn("w-full max-w-sm", className)}>{children}</div>
     </main>
   );

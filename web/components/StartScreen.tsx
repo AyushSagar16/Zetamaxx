@@ -36,7 +36,7 @@ export function StartHeading({ settings }: { settings: GameSettings }) {
 }
 
 /** One operation's problems, in words: the two ranges, or what they are the reverse of. */
-function problemsOf(op: Op, settings: GameSettings): ReactNode {
+export function problemsOf(op: Op, settings: GameSettings): ReactNode {
   if (!settings.ops[op]) return "Off";
   if (op === "sub") return "Addition in reverse";
   if (op === "div") return "Multiplication in reverse";

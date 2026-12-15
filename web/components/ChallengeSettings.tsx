@@ -3,7 +3,7 @@
 import { CHECK_LABEL, RangeFields, ROWS, SignIcon, rangesLocked } from "@/components/SettingsFields";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
-import { DURATIONS, OP_LABELS, cloneSettings, settingsSummary, type GameSettings } from "@/lib/settings";
+import { DURATIONS, OP_LABELS, cloneSettings, type GameSettings } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 
 /** A 1v1's settings, laid out on the page itself, every line of it running from the column's left
@@ -85,26 +85,5 @@ export function ChallengeSettings({ settings, onChange }: { settings: GameSettin
         </ul>
       </div>
     </>
-  );
-}
-
-/** The same settings once they are fixed, to be read at a glance: the time as large as the game
- *  writes it, and under it a line for each pair of operations with their ranges. */
-export function ChallengeTerms({ settings, className }: { settings: GameSettings; className?: string }) {
-  const { seconds, rows } = settingsSummary(settings);
-  return (
-    <div className={cn("text-center", className)}>
-      <p className="text-sm text-muted">
-        <span className="nums text-[32px] font-medium leading-tight text-text">{seconds}</span> seconds
-      </p>
-      <ul className="nums mt-2 space-y-1 text-sm">
-        {rows.map((row) => (
-          <li key={row.signs}>
-            <span className="mr-2 text-accent-ink">{row.signs}</span>
-            {row.a} <span className="text-muted">and</span> {row.b}
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }

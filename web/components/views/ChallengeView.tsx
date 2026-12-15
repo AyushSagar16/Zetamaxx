@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChallengeMatch } from "@/components/ChallengeMatch";
-import { ChallengeTerms } from "@/components/ChallengeSettings";
+import { GameList, PlayersList } from "@/components/ChallengeLobby";
 import { CheckIcon } from "@/components/FriendButton";
 import { ResultsDetails } from "@/components/Results";
 import { Skeleton } from "@/components/Skeleton";
@@ -21,21 +21,22 @@ import type { Challenge } from "@/lib/types";
 import { useChallenge } from "@/lib/useChallenge";
 import { cn } from "@/lib/utils";
 
-/** The page's one button, as wide as the column. */
-const ACTION = "h-11 w-full rounded-card";
+/** The page's one action, under its heading: the same place and size whatever it is. */
+const ACTION = "h-11 w-full";
 const LINK = "text-accent-ink underline-offset-4 hover:underline";
 
 export function ChallengeSkeleton() {
   return (
-    <NarrowPage busy>
-      <div className="flex flex-col items-center" aria-hidden="true">
-        <Skeleton className="h-4 w-24" />
-        <Skeleton className="mt-2 h-8 w-64" />
-        <Skeleton className="mt-8 h-24 w-full" />
+    <NarrowPage busy className={FORM_WIDTH}>
+      <div aria-hidden="true">
+        <Skeleton className="h-8 w-72 max-w-full" />
+        <Skeleton className="mt-2 h-5 w-56" />
+        <Skeleton className="mt-6 h-11" />
+        <Skeleton className="mt-10 h-5 w-16" />
+        <Skeleton className="mt-3 h-30" />
+        <Skeleton className="mt-10 h-5 w-16" />
+        <Skeleton className="mt-3 h-50" />
       </div>
-      <Skeleton className="mt-6 h-11 rounded-card" />
-      <Skeleton className="mx-auto mt-10 h-10 w-32" />
-      <Skeleton className="mx-auto mt-3 h-10 w-44" />
     </NarrowPage>
   );
 }
@@ -74,7 +75,7 @@ function CopyLink({ link }: { link: string }) {
     }
   };
   return (
-    <div className="mt-6">
+    <>
       <Button variant="primary" className={ACTION} onClick={copy} data-testid="copy-link">
         {state === "copied" && <CheckIcon />}
         {state === "copied" ? "Link copied" : "Copy link"}
@@ -83,17 +84,35 @@ function CopyLink({ link }: { link: string }) {
         {state === "copied" ? "Challenge link copied" : ""}
       </span>
       {state === "blocked" && (
-        <p className="mt-3 text-center text-sm text-muted">
+        <p className="mt-3 text-sm text-muted">
           Your browser blocked copying. Here is the link:
           <span className="mt-1 block select-all text-text [overflow-wrap:anywhere]">{link}</span>
         </p>
       )}
-    </div>
+    </>
+  );
+}
+
+/** How long the host's Start button ignores a press after it appears. It takes the place of "Copy
+ *  link", and the opponent may accept just as that is being pressed. */
+const START_GUARD = 700;
+
+function StartButton({ starting, onStart }: { starting: boolean; onStart: () => void }) {
+  const ready = useRef(false);
+  useEffect(() => {
+    const timer = setTimeout(() => (ready.current = true), START_GUARD);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <Button variant="primary" autoFocus className={ACTION} disabled={starting} onClick={() => ready.current && onStart()} data-testid="start-challenge">
+      {starting ? "Starting…" : "Start the game"}
+    </Button>
   );
 }
 
 /** Everything before the game: the link for the host to send, the challenge for whoever opens
- *  it, and the wait for the host once it is accepted. */
+ *  it, and the wait for the host once it is accepted. One layout for all of them: a heading,
+ *  the one thing to do, who is playing and what. */
 function Lobby({
   challenge,
   act,
@@ -107,44 +126,40 @@ function Lobby({
 }) {
   const { isSignedIn } = useMe();
   const { code, phase, role, host, settings } = challenge;
-  const { me, opponent } = sides(challenge);
+  const { opponent } = sides(challenge);
   const action = useMutation({
     mutationFn: act,
     onError: refresh, // someone else may have just taken the seat, or the settings changed: the page then shows it
   });
   const hostName = playerName(host);
 
-  const title =
-    role === "host" ? (phase === "open" ? "Send your opponent the link" : `${playerName(opponent!)} accepted`)
-    : role === "guest" ? "You're in"
-    : `${hostName} challenged you`;
+  let title = `${hostName} challenged you to a 1v1`;
+  let line = "Same problems, same time. Whoever solves more wins.";
+  if (role === "host" && phase === "open") {
+    title = "Send your opponent the link";
+    line = "Whoever accepts first plays you.";
+  } else if (role === "host") {
+    title = `${playerName(opponent!)} accepted`;
+    line = opponent!.here ? "Start whenever you're ready." : `${playerName(opponent!)} may have closed the page. If you start now, they could miss it.`;
+  } else if (role === "guest") {
+    title = "You're in";
+    line = "An answer counts the moment it is right, with no Enter.";
+  }
 
   return (
-    <NarrowPage>
+    <NarrowPage className={FORM_WIDTH}>
       <div className="fade-in">
-        <header className="text-center" aria-live="polite">
-          <p className="text-sm text-muted">1v1</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">{title}</h1>
-        </header>
-
-        {role === "host" && phase === "open" && <CopyLink link={challengeLink(window.location.origin, code)} />}
-
-        <Versus me={me} opponent={opponent} isPlayer={role !== null} className="mt-8" />
+        <div aria-live="polite" className="[overflow-wrap:anywhere]">
+          <FormHeading title={title}>{line}</FormHeading>
+        </div>
 
         <div className="mt-6">
-          {role === "host" && phase === "ready" && (
-            <>
-              <Button variant="primary" autoFocus className={ACTION} disabled={action.isPending} onClick={() => action.mutate("start")} data-testid="start-challenge">
-                {action.isPending ? "Starting…" : "Start the game"}
-              </Button>
-              {!opponent!.here && (
-                <p className="mt-3 text-center text-sm text-muted">{playerName(opponent!)} may have closed the page. If you start now, they could miss it.</p>
-              )}
-            </>
-          )}
+          {role === "host" && phase === "open" && <CopyLink link={challengeLink(window.location.origin, code)} />}
+          {role === "host" && phase === "ready" && <StartButton starting={action.isPending} onStart={() => action.mutate("start")} />}
           {role === "guest" && (
-            <p className="text-center text-sm text-muted">
-              The game begins when {hostName} starts it. Keep this page open.
+            // Where the button was, and its size, so accepting moves nothing.
+            <p className="flex h-11 items-center justify-center rounded-lg bg-accent/10 px-4 text-sm font-medium text-accent-ink">
+              <span className="truncate">Waiting for {hostName} to start…</span>
             </p>
           )}
           {role === null && (
@@ -153,7 +168,7 @@ function Lobby({
                 {action.isPending ? "Accepting…" : "Accept challenge"}
               </Button>
               {!isSignedIn && (
-                <p className="mt-3 text-center text-sm text-muted">
+                <p className="mt-3 text-sm text-muted">
                   You&apos;ll play as a guest, or{" "}
                   <Link href={`/sign-in?redirect_url=${encodeURIComponent(`/challenge/${code}`)}`} className={LINK}>
                     sign in
@@ -164,22 +179,24 @@ function Lobby({
             </>
           )}
           {action.isError && (
-            <p role="alert" className="mt-3 text-center text-sm text-danger">
+            <p role="alert" className="mt-3 text-sm text-danger">
               {errorMessage(action.error)}
             </p>
           )}
         </div>
 
-        <ChallengeTerms settings={settings} className="mt-10" />
-        <p className="mt-6 text-center text-xs leading-5 text-muted">
-          {role === "host" && phase === "open" ? (
-            <Button variant="link" size="xs" onClick={onEdit}>
-              Change settings
-            </Button>
-          ) : (
-            "You both get the same problems. An answer counts the moment it is right, with no Enter."
-          )}
-        </p>
+        <PlayersList challenge={challenge} />
+        <GameList
+          settings={settings}
+          aside={
+            role === "host" &&
+            phase === "open" && (
+              <Button variant="link" className="h-5 px-0" onClick={onEdit}>
+                Change settings
+              </Button>
+            )
+          }
+        />
       </div>
     </NarrowPage>
   );
@@ -208,7 +225,7 @@ function ChallengeResult({ challenge, played, act }: { challenge: Challenge; pla
             {!final ? `Waiting for ${name}'s final score…` : by === 0 ? "Same score" : `By ${by} ${by === 1 ? "problem" : "problems"}`}
           </p>
         </header>
-        <Versus me={me} opponent={opponent} scores={{ mine, theirs }} className="mx-auto mb-4 mt-8 max-w-sm" />
+        <Versus me={me!} opponent={opponent!} scores={{ mine, theirs }} className="mx-auto mb-4 mt-8 max-w-sm" />
         <ResultsDetails
           problems={played?.problems ?? []}
           status={
