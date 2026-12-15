@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Card, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 // The app's own page furniture, built on the primitives in components/ui.
 
@@ -19,10 +20,10 @@ export function PageShell({ title, actions, children }: { title?: ReactNode; act
 
 /** A page that is one thing to read and act on (an invite, a challenge): one narrow column between the header and the footer, a little above the
  *  middle (more room is kept under it than over it): dead centre reads as too low. */
-export function NarrowPage({ children, busy = false }: { children: ReactNode; busy?: boolean }) {
+export function NarrowPage({ children, busy = false, className }: { children: ReactNode; busy?: boolean; className?: string }) {
   return (
     <main className="mx-auto flex w-full max-w-content flex-1 flex-col items-center justify-center px-4 pb-24 pt-8" aria-busy={busy || undefined}>
-      <div className="w-full max-w-sm">{children}</div>
+      <div className={cn("w-full max-w-sm", className)}>{children}</div>
     </main>
   );
 }

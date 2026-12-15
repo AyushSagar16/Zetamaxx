@@ -48,11 +48,15 @@ function problemsOf(op: Op, settings: GameSettings): ReactNode {
   );
 }
 
-/** The problems those settings make: each operation with its ranges. */
-export function ProblemsCard({ settings, className }: { settings: GameSettings; className?: string }) {
+/** The problems those settings make: each operation with its ranges. `withLength` adds the game's
+ *  length to the heading, where nothing else on the page gives it. */
+export function ProblemsCard({ settings, withLength = false, className }: { settings: GameSettings; withLength?: boolean; className?: string }) {
   return (
     <Card className={cn("sm:p-4", className)}>
-      <CardTitle className="mb-2">Problems</CardTitle>
+      <div className="mb-2 flex items-baseline justify-between gap-4">
+        <CardTitle>Problems</CardTitle>
+        {withLength && <span className="nums text-sm font-medium">{settings.duration} seconds</span>}
+      </div>
       <ul className="space-y-1.5 text-sm">
         {OPS.map((op) => (
           <li key={op} className={`flex justify-between gap-4 ${settings.ops[op] ? "" : "text-muted"}`}>

@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import { challengeLink, playerName, sides, standing, startMoment } from "@/lib/challenge";
+import { STANDARD } from "@/lib/settings";
+import type { Challenge } from "@/lib/types";
+
+describe("standing", () => {
+  it("is even within one problem, and ahead or behind past that", () => {
+    expect([standing(0, 0), standing(5, 4), standing(4, 5)]).toEqual(["even", "even", "even"]);
+    expect([standing(6, 4), standing(4, 6)]).toEqual(["ahead", "behind"]);
+  });
+});
+
+describe("sides", () => {
+  const host = { user: { username: "ada", display_name: "Ada L", avatar_url: null }, score: 3, here: true };
+  const guest = { user: null, score: 5, here: true };
+  const challenge = (role: Challenge["role"], other: Challenge["guest"] = guest): Challenge => ({
+    code: "abc",
+    settings: STANDARD,
+    phase: "playing",
+    role,
+    host,
+    guest: other,
+    seed: 1,
+    starts_in_ms: 0,
+  });
+
+  it("puts whoever is looking on their own side", () => {
+    expect(sides(challenge("host"))).toEqual({ me: host, opponent: guest });
+    expect(sides(challenge("guest"))).toEqual({ me: guest, opponent: host });
+    expect(sides(challenge(null, null))).toEqual({ me: null, opponent: host });
+  });
+
+  it("names a player without an account", () => {
+    expect([playerName(host), playerName(guest)]).toEqual(["Ada L", "Guest"]);
+  });
+});
+
+describe("startMoment", () => {
+  it("counts from the middle of the round trip", () => {
+    expect(startMoment(4000, 1000, 1100)).toBe(5050);
+    expect(startMoment(-2500, 1000, 1100)).toBe(-1450); // already under way
+  });
+});
+
+it("links to the challenge on this site", () => {
+  expect(challengeLink("http://localhost:3001", "abc123")).toBe("http://localhost:3001/challenge/abc123");
+});

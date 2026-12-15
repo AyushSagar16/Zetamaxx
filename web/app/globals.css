@@ -48,6 +48,9 @@
   /* The accent as text. */
   --accent-ink: var(--accent);
   --danger: #b42318;
+  /* How a 1v1 stands, for its small mark only (not for text): ahead, about even; behind is --danger. */
+  --ahead: #15803d;
+  --even: #b7791f;
   /* A blue fill under white text (a main button, `Button variant="primary"`, a count's badge,
      a chosen day): the accent in the light, and still that blue in the dark, where the accent
      itself is too light for white text. Stronger under the pointer. */
@@ -123,6 +126,8 @@
      so the fills under white text keep the light theme's blue (--action). */
   --accent: #86a8ea;
   --danger: #f97066;
+  --ahead: #4cb779;
+  --even: #dcae45;
   --action: #3e6bbd;
   --action-hover: #345aa0;
   color-scheme: dark;
@@ -153,6 +158,8 @@
   --color-action: var(--action);
   --color-action-hover: var(--action-hover);
   --color-danger: var(--danger);
+  --color-ahead: var(--ahead);
+  --color-even: var(--even);
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-classic: Helvetica, Arial, sans-serif;
   --color-classic-band: var(--classic-band);

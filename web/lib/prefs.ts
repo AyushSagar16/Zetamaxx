@@ -14,6 +14,8 @@ const CLASSIC_KEY = "zetamaxx.classic";
 // looks only.
 const HIDE_SCORE_KEY = "zetamaxx.hideScore";
 const HIDE_TIMER_KEY = "zetamaxx.hideTimer";
+// The settings of the last challenge made, where the next one starts from. Apart from the game's own.
+const CHALLENGE_KEY = "zetamaxx.challenge";
 const CHANGED = "zetamaxx:settings";
 
 let cachedRaw: string | null | undefined;
@@ -128,4 +130,21 @@ export function useHideTimer(): boolean {
 
 export function saveHideTimer(on: boolean): void {
   saveFlag(HIDE_TIMER_KEY, on);
+}
+
+/** What the page that makes a challenge opens with: the last one's settings, or the standard ones. */
+export function readChallengeSettings(): GameSettings {
+  try {
+    return parse(localStorage.getItem(CHALLENGE_KEY));
+  } catch {
+    return STANDARD;
+  }
+}
+
+export function saveChallengeSettings(settings: GameSettings): void {
+  try {
+    localStorage.setItem(CHALLENGE_KEY, JSON.stringify(settings));
+  } catch {
+    // Storage blocked: the next one starts from the standard settings.
+  }
 }
