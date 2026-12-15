@@ -575,8 +575,10 @@ accent, on no tile. The drawing is written out in four places that must agree:
   their picture (the initials when it cannot be fetched in time), username, games played, the
   scores of their last ranked games as a line, and their record, recent average and streak. An
   invite's has the group's letter, name, size, streak and record: no member, and nobody as the
-  sender, since the link does not say who sent it. A 1v1's has the host's picture and username, the length
-  and the operations. An address that names nobody gets the site's
+  sender, since the link does not say who sent it. A 1v1's (`versusCard`) has the host's picture and username
+  across from an empty seat marked "You" (a plain figure and "You've been challenged" for a host
+  without an account). It and the words beside it leave the settings out: the host can change those
+  under the same link, and a chat keeps the card it first fetched. An address that names nobody gets the site's
   mark and name alone.
 - Those three ask the API as a signed-out visitor would (so never a full name), from the web
   server: `API_URL` must be set where the server runs, not only at build (`web/Dockerfile`).

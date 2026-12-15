@@ -7,8 +7,8 @@ import { SITE_CARD } from "@/lib/site";
 import { inviteTitle } from "@/lib/challenge";
 import type { Challenge } from "@/lib/types";
 
-// What a chat writes beside the challenge's card (opengraph-image.tsx): who is challenging, and how long
-// the game is. The API answers as to a signed-out visitor, so it is the username, never the name.
+// What a chat writes beside the challenge's card (opengraph-image.tsx). Like the card it leaves the
+// settings out, since they can still change. The API answers as to a signed-out visitor, so it is the username, never the name.
 export async function generateMetadata({ params }: PageProps<"/challenge/[code]">): Promise<Metadata> {
   const { code } = await params;
   const challenge = await apiGet<Challenge>(`/challenges/${encodeURIComponent(code)}`);
@@ -17,9 +17,7 @@ export async function generateMetadata({ params }: PageProps<"/challenge/[code]"
     openGraph: {
       ...SITE_CARD,
       title: challenge ? inviteTitle(challenge.host) : "A 1v1 on Zetamaxx",
-      description: challenge
-        ? `${challenge.settings.duration} seconds of mental math, the same problems for both of you. Whoever solves more wins.`
-        : "The same problems, the same time. Whoever solves more wins.",
+      description: "Mental math against the clock: same problems, same time. Most solved wins.",
     },
   };
 }

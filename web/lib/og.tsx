@@ -19,6 +19,7 @@ const TEXT = "#111111";
 const MUTED = "#6b6b6b";
 const BORDER = "#e5e5e5";
 export const ACCENT = "#3e6bbd";
+const TINT = "#e7edf7"; // the accent, faint
 
 const API_URL = process.env.API_URL ?? "http://localhost:8000";
 
@@ -100,7 +101,7 @@ function nameSize(name: string): number {
 }
 
 /** The small pictures beside a figure's label, in the accent. The crown and the flame are the
- *  app's own (components/BestBadge.tsx, components/ui/icons.tsx); the other three are drawn to
+ *  app's own (components/BestBadge.tsx, components/ui/icons.tsx); the others are drawn to
  *  sit with them: solid, round-cornered, on a 16-unit square. */
 const ICONS = {
   crown: (
@@ -115,8 +116,6 @@ const ICONS = {
       d="M6.3.6c.3 1.9-.5 2.9-1.5 3.9C3.7 5.6 2.5 6.7 2.5 8.3A3.5 3.5 0 0 0 6 11.7a3.5 3.5 0 0 0 3.5-3.5c0-1.2-.5-2.2-1.1-3-.2.7-.6 1.2-1.1 1.5C7.6 4.6 7.4 2.3 6.3.6Z"
     />
   ),
-  // A clock at three.
-  clock: <path d="M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2ZM8 4.8V8h2.6" fill="none" stroke={ACCENT} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />,
   // Three bars of a chart.
   bars: (
     <>
@@ -132,6 +131,12 @@ const ICONS = {
       <path d="M.9 13.4c0-2.7 2.2-4.5 5-4.5s5 1.8 5 4.5a.7.7 0 0 1-.7.7H1.6a.7.7 0 0 1-.7-.7Z" />
       <circle cx="11.7" cy="5.7" r="2.1" />
       <path d="M12.3 14.1h2.3a.7.7 0 0 0 .7-.7c0-2.2-1.5-3.8-3.6-4.1a5.9 5.9 0 0 1 .9 4.1c0 .25-.1.5-.3.7Z" />
+    </>
+  ),
+  person: (
+    <>
+      <circle cx="8" cy="5.2" r="3" />
+      <path d="M2.4 13.6c0-3 2.5-4.9 5.6-4.9s5.6 1.9 5.6 4.9a.7.7 0 0 1-.7.7H3.1a.7.7 0 0 1-.7-.7Z" />
     </>
   ),
   // A line going up, for the scores over time.
@@ -185,6 +190,16 @@ function ScoreLine({ scores }: { scores: number[] }) {
   );
 }
 
+/** The site's mark and name, at the top left of a card. */
+function SiteName() {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
+      <Mark size={52} />
+      <div style={{ fontSize: 36, fontWeight: 600, letterSpacing: "-0.03em" }}>zetamaxx</div>
+    </div>
+  );
+}
+
 /** A card about a player or a group. On the left the site's mark and name over the subject's
  *  badge and name; on the right the figures, a line to each with a rule between them as in
  *  the app's lists, under the line of scores when there is one. They lie on the page itself,
@@ -196,10 +211,7 @@ export async function subjectCard({ badge, lead, name, note, figures, scores = [
   return render(
     <div style={{ display: "flex", gap: 48, width: "100%", height: "100%", padding: "56px 72px 88px" }}>
       <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", flex: 1, minWidth: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-          <Mark size={52} />
-          <div style={{ fontSize: 36, fontWeight: 600, letterSpacing: "-0.03em" }}>zetamaxx</div>
-        </div>
+        <SiteName />
         <div style={{ display: "flex", flexDirection: "column" }}>
           {badge}
           {lead && <div style={{ fontSize: 33, color: MUTED, marginTop: 26 }}>{lead}</div>}
@@ -262,6 +274,51 @@ export async function subjectCard({ badge, lead, name, note, figures, scores = [
   );
 }
 
+/** The side of a seat on a 1v1's card. */
+export const SEAT = 200;
+
+/** A 1v1's card: who is challenging, in words on the left, and on the right the two seats: theirs
+ *  taken and the reader's still empty. `name` is null for a host without an account. */
+export async function versusCard({ name, seat }: { name: string | null; seat: ReactNode }) {
+  const circle = { display: "flex", alignItems: "center", justifyContent: "center", width: SEAT, height: SEAT, borderRadius: SEAT / 2, flexShrink: 0 };
+  const title = name ?? "You've been";
+  return render(
+    <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: "100%", height: "100%", padding: "56px 72px 120px" }}>
+      <SiteName />
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 48 }}>
+        <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0 }}>
+          <div
+            style={{
+              display: "block",
+              fontSize: nameSize(title),
+              fontWeight: 600,
+              letterSpacing: "-0.035em",
+              lineHeight: 1.15,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              wordBreak: "break-word",
+              lineClamp: title.length <= 18 ? 1 : 2,
+            }}
+          >
+            {title}
+          </div>
+          <div style={{ fontSize: 44, fontWeight: 500, letterSpacing: "-0.02em", marginTop: 4 }}>{name ? "challenged you to a 1v1" : "challenged to a 1v1"}</div>
+          <div style={{ fontSize: 33, color: MUTED, marginTop: 18 }}>Same problems, same time.</div>
+        </div>
+        <div style={{ display: "flex", alignItems: "center", gap: 26 }}>
+          {seat ?? (
+            <div style={{ ...circle, background: TINT }}>
+              <Icon name="person" size={104} />
+            </div>
+          )}
+          <div style={{ fontSize: 36, color: MUTED }}>vs</div>
+          <div style={{ ...circle, border: `4px dashed ${ACCENT}`, color: ACCENT, fontSize: 48, fontWeight: 600 }}>You</div>
+        </div>
+      </div>
+    </div>,
+  );
+}
+
 /** The card for an address that names nobody (no such player, a dead invite): the site's alone. */
 export async function siteCard() {
   return render(
@@ -279,14 +336,14 @@ export async function siteCard() {
 const BADGE = 144;
 
 /** A round badge: the picture, or the initials on their colour when there is none. */
-export function RoundBadge({ src, initials, colour }: { src: string | null; initials: string; colour: string }) {
-  const circle = { width: BADGE, height: BADGE, borderRadius: BADGE / 2, flexShrink: 0 };
+export function RoundBadge({ src, initials, colour, size = BADGE }: { src: string | null; initials: string; colour: string; size?: number }) {
+  const circle = { width: size, height: size, borderRadius: size / 2, flexShrink: 0 };
   if (src) {
     // eslint-disable-next-line @next/next/no-img-element -- drawn into a picture, not a page
-    return <img src={src} alt="" width={BADGE} height={BADGE} style={{ ...circle, border: `2px solid ${BORDER}`, objectFit: "cover" }} />;
+    return <img src={src} alt="" width={size} height={size} style={{ ...circle, border: `2px solid ${BORDER}`, objectFit: "cover" }} />;
   }
   return (
-    <div style={{ ...circle, display: "flex", alignItems: "center", justifyContent: "center", background: colour, color: SURFACE, fontSize: 54, fontWeight: 600 }}>
+    <div style={{ ...circle, display: "flex", alignItems: "center", justifyContent: "center", background: colour, color: SURFACE, fontSize: size * 0.375, fontWeight: 600 }}>
       {initials}
     </div>
   );
@@ -304,7 +361,7 @@ export function LetterBadge({ letter }: { letter: string }) {
         width: BADGE,
         height: BADGE,
         borderRadius: 36,
-        background: "#e7edf7",
+        background: TINT,
         color: ACCENT,
         fontSize: 68,
         fontWeight: 600,
