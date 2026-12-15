@@ -1,7 +1,7 @@
 """1v1 challenges.
 
-One player makes a challenge and sends its link; whoever opens it first can accept, signed in or
-not; the maker then starts it, and both play the same problems over the same seconds. While the
+One player makes a challenge and sends its link; whoever opens it first can accept; neither needs
+an account. The maker then starts it, and both play the same problems over the same seconds. While the
 page is open each browser calls `sync` about once a second, which carries its own score up and
 the other player's down.
 
@@ -18,7 +18,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.auth import optional_user, require_user
+from app.auth import optional_user
 from app.db import get_session
 from app.errors import APIError, forbidden, not_found
 from app.game.settings import GameSettings
@@ -45,12 +45,18 @@ class ChallengeIn(BaseModel):
     settings: GameSettings
 
 
-class AcceptIn(BaseModel):
-    settings: GameSettings | None = None  # what the player was shown
-
-
 class TokenIn(BaseModel):
+    """Who is asking, when they have no account: the token they got on making or accepting it."""
+
     token: str | None = Field(None, max_length=64)
+
+
+class ChangeIn(ChallengeIn, TokenIn):
+    pass
+
+
+class AcceptIn(TokenIn):
+    settings: GameSettings | None = None  # what the player was shown
 
 
 class SyncIn(TokenIn):
@@ -80,6 +86,10 @@ class ChallengeOut(BaseModel):
     starts_in_ms: int | None  # relative, so the browsers' clocks need not agree; negative once running
 
 
+class CreateOut(ChallengeOut):
+    token: str | None  # null for a host with an account, who is known by that
+
+
 class AcceptOut(ChallengeOut):
     token: str
 
@@ -95,14 +105,18 @@ def _phase(challenge: Challenge, now: datetime) -> str:
     return "finished" if both_done or now > _ends_at(challenge) + FINAL_GRACE else "playing"
 
 
+def _matches(token: str | None, expected: str | None) -> bool:
+    return bool(token and expected) and secrets.compare_digest(token.encode(), expected.encode())
+
+
 def _role(challenge: Challenge, user: User | None, token: str | None) -> Role | None:
     if user is not None and user.id == challenge.host_user_id:
         return "host"
-    if challenge.guest_token is None:
-        return None
     if user is not None and user.id == challenge.guest_user_id:
         return "guest"
-    if token and secrets.compare_digest(token.encode(), challenge.guest_token.encode()):
+    if _matches(token, challenge.host_token):
+        return "host"
+    if _matches(token, challenge.guest_token):
         return "guest"
     return None
 
@@ -146,16 +160,25 @@ async def _load(session: AsyncSession, code: str) -> Challenge:
     return challenge
 
 
-@router.post("", response_model=ChallengeOut)
+@router.post("", response_model=CreateOut)
 async def create_challenge(
-    body: ChallengeIn, user: User = Depends(require_user), session: AsyncSession = Depends(get_session)
+    body: ChallengeIn, user: User | None = Depends(optional_user), session: AsyncSession = Depends(get_session)
 ):
     now = utcnow()
     await session.execute(delete(Challenge).where(Challenge.expires_at < now))
     code = new_invite_code()
-    session.add(Challenge(code=code, settings=body.settings.as_dict(), host_user_id=user.id, expires_at=now + LIFETIME))
+    token = None if user else secrets.token_urlsafe(32)
+    session.add(
+        Challenge(
+            code=code,
+            settings=body.settings.as_dict(),
+            host_user_id=user.id if user else None,
+            host_token=token,
+            expires_at=now + LIFETIME,
+        )
+    )
     await session.commit()
-    return _out(await _load(session, code), "host", user)
+    return {**_out(await _load(session, code), "host", user), "token": token}
 
 
 @router.get("/{code}", response_model=ChallengeOut)
@@ -169,11 +192,14 @@ async def get_challenge(
 
 @router.patch("/{code}", response_model=ChallengeOut)
 async def change_settings(
-    code: str, body: ChallengeIn, user: User = Depends(require_user), session: AsyncSession = Depends(get_session)
+    code: str,
+    body: ChangeIn,
+    user: User | None = Depends(optional_user),
+    session: AsyncSession = Depends(get_session),
 ):
     """New settings under the same link, for as long as nobody has accepted the old ones."""
     challenge = await _load(session, code)
-    if _role(challenge, user, None) != "host":
+    if _role(challenge, user, body.token) != "host":
         raise forbidden("Only the player who made this challenge can change it")
     changed = await session.execute(
         update(Challenge)
@@ -194,7 +220,7 @@ async def accept_challenge(
     session: AsyncSession = Depends(get_session),
 ):
     challenge = await _load(session, code)
-    role = _role(challenge, user, None)
+    role = _role(challenge, user, body.token if body else None)
     if role == "host":
         raise APIError(409, "own_challenge", "This is your own challenge. Send the link to someone else")
     if role is None:
@@ -217,9 +243,14 @@ async def accept_challenge(
 
 
 @router.post("/{code}/start", response_model=ChallengeOut)
-async def start_challenge(code: str, user: User = Depends(require_user), session: AsyncSession = Depends(get_session)):
+async def start_challenge(
+    code: str,
+    body: TokenIn | None = None,
+    user: User | None = Depends(optional_user),
+    session: AsyncSession = Depends(get_session),
+):
     challenge = await _load(session, code)
-    if _role(challenge, user, None) != "host":
+    if _role(challenge, user, body.token if body else None) != "host":
         raise forbidden("Only the player who made this challenge can start it")
     if challenge.guest_token is None:
         raise APIError(409, "no_opponent", "Nobody has accepted this challenge yet")

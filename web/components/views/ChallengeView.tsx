@@ -15,7 +15,7 @@ import { NarrowPage } from "@/components/layout";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { CheckIcon as TickIcon } from "@/components/ui/icons";
 import { ApiError, errorMessage } from "@/lib/api";
-import { challengeLink, playerName, sides } from "@/lib/challenge";
+import { challengeLink, inviteTitle, playerName, sides } from "@/lib/challenge";
 import type { SolvedProblem } from "@/lib/engine";
 import { useMe } from "@/lib/hooks";
 import type { Challenge } from "@/lib/types";
@@ -134,7 +134,7 @@ function Lobby({
   });
   const hostName = playerName(host);
 
-  let title = `${hostName} challenged you to a 1v1`;
+  let title = inviteTitle(host);
   let line = "Same problems, same time. Whoever solves more wins.";
   if (role === "host" && phase === "open") {
     title = "Send your opponent the link";
@@ -232,7 +232,6 @@ function RematchButton({ asked, wanted, disabled, onAsk }: { asked: boolean; wan
 /** How it ended, and the way to another: a rematch starts as soon as both have asked for one. */
 function ChallengeResult({ challenge, played, act }: { challenge: Challenge; played: Played | null; act: (action: "rematch") => Promise<void> }) {
   const rematch = useMutation({ mutationFn: () => act("rematch") });
-  const { isSignedIn } = useMe();
   const { me, opponent } = sides(challenge);
   const name = playerName(opponent!);
   // The page's own count until the server has it.
@@ -274,8 +273,8 @@ function ChallengeResult({ challenge, played, act }: { challenge: Challenge; pla
                 disabled={!final || rematch.isPending}
                 onAsk={() => rematch.mutate()}
               />
-              <Link href={isSignedIn ? "/challenge" : "/"} className={buttonVariants({ variant: "secondary" })}>
-                {isSignedIn ? "New challenge" : "Play a game"}
+              <Link href="/challenge" className={buttonVariants({ variant: "secondary" })}>
+                New challenge
               </Link>
             </>
           }

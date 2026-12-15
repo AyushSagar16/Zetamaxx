@@ -69,13 +69,12 @@ async def test_a_guest_plays_the_host_from_link_to_result(client, make_user, clo
 
 async def test_making_and_starting_need_the_right_player(client, make_user):
     ada, alan = await make_user("ada"), await make_user("alan")
-    assert (await client.post("/api/challenges", json={"settings": SHORT})).status_code == 401
     code = await create(client, ada)
     assert (await begin(client, code, ada)).json()["error"]["code"] == "no_opponent"
     assert (await accept(client, code, ada)).json()["error"]["code"] == "own_challenge"
     assert (await accept(client, code, alan)).status_code == 200
     assert (await begin(client, code, alan)).status_code == 403
-    assert (await begin(client, code, None)).status_code == 401
+    assert (await begin(client, code, None)).status_code == 403
 
 
 async def test_only_one_player_can_accept(client, make_user):
@@ -204,7 +203,7 @@ async def test_settings_can_change_until_someone_accepts(client, make_user):
         return await client.patch(f"/api/challenges/{code}", json={"settings": settings}, headers=headers(user))
 
     assert (await change(STANDARD, alan)).status_code == 403
-    assert (await change(STANDARD, None)).status_code == 401
+    assert (await change(STANDARD, None)).status_code == 403
     changed = (await change(STANDARD, ada)).json()
     assert (changed["code"], changed["settings"], changed["phase"]) == (code, STANDARD, "open")
 
@@ -216,3 +215,38 @@ async def test_settings_can_change_until_someone_accepts(client, make_user):
 
     assert (await change(SHORT, ada)).json()["error"]["code"] == "already_accepted"
     assert (await sync(client, code, ada))["settings"] == STANDARD
+
+
+async def test_a_host_needs_no_account(client, make_user, clock):
+    ada = await make_user("ada")
+    made = (await client.post("/api/challenges", json={"settings": SHORT})).json()
+    code, host = made["code"], made["token"]
+    assert (made["role"], made["host"]["user"]) == ("host", None) and host
+    url = f"/api/challenges/{code}"
+
+    # The token is what makes them the host; nobody else is, and it is not told to anyone.
+    assert (await client.patch(url, json={"settings": STANDARD})).status_code == 403
+    assert (await client.patch(url, json={"settings": STANDARD, "token": host})).json()["settings"] == STANDARD
+    assert (await client.patch(url, json={"settings": SHORT, "token": host})).status_code == 200
+    own = await client.post(f"{url}/accept", json={"token": host})
+    assert own.json()["error"]["code"] == "own_challenge"
+    assert host not in (await client.get(url)).text
+
+    accepted = (await accept(client, code, ada)).json()
+    assert accepted["role"] == "guest" and accepted["token"] != host
+    for wrong in ({}, {"token": accepted["token"]}):
+        assert (await client.post(f"{url}/start", json=wrong)).status_code == 403
+    assert (await client.post(f"{url}/start", json={"token": host})).json()["phase"] == "playing"
+
+    clock.shift(timedelta(seconds=35))
+    await sync(client, code, token=host, score=5, done=True)
+    over = await sync(client, code, ada, score=6, done=True)
+    assert (over["phase"], over["host"]["score"], over["guest"]["score"]) == ("finished", 5, 6)
+    await ask(client, code, token=host)
+    assert (await ask(client, code, ada)).json()["round"] == 2
+
+
+async def test_a_host_with_an_account_gets_no_token(client, make_user):
+    ada = await make_user("ada")
+    r = await client.post("/api/challenges", json={"settings": SHORT}, headers=auth(ada))
+    assert r.json()["token"] is None

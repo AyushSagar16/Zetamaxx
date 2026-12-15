@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { challengeLink, playerName, sides, standing, startMoment } from "@/lib/challenge";
+import { challengeLink, inviteTitle, playerName, readToken, saveToken, sides, standing, startMoment } from "@/lib/challenge";
 import { STANDARD } from "@/lib/settings";
 import type { Challenge } from "@/lib/types";
 
@@ -33,6 +33,7 @@ describe("sides", () => {
 
   it("names a player without an account", () => {
     expect([playerName(host), playerName(guest)]).toEqual(["Ada L", "Guest"]);
+    expect([inviteTitle(host), inviteTitle(guest)]).toEqual(["Ada L challenged you to a 1v1", "You've been challenged to a 1v1"]);
   });
 });
 
@@ -45,4 +46,11 @@ describe("startMoment", () => {
 
 it("links to the challenge on this site", () => {
   expect(challengeLink("http://localhost:3001", "abc123")).toBe("http://localhost:3001/challenge/abc123");
+});
+
+it("keeps the tokens of the last ten challenges", () => {
+  for (let i = 0; i < 12; i++) saveToken(`c${i}`, `t${i}`);
+  saveToken("c5", "new");
+  expect([readToken("c11"), readToken("c5"), readToken("c2")]).toEqual(["t11", "new", "t2"]);
+  expect([readToken("c1"), readToken("other")]).toEqual([null, null]);
 });

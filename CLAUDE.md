@@ -294,7 +294,7 @@ holds its invite link, who is shown a preview (below).
 **1v1 challenges** (`api/app/routers/challenges.py`; `components/views/NewChallengeView.tsx`,
 `ChallengeView.tsx`, `components/ChallengeMatch.tsx`, `Versus.tsx`; `web/lib/challenge.ts`,
 `useChallenge.ts`): two players, the same seed, settings and seconds; whoever solves more wins.
-- **The link is the only way in.** `/challenge` (signed in only) sets the duration, operations
+- **The link is the only way in.** `/challenge` (open to guests too) sets the duration, operations
   and ranges and makes the link, `/challenge/{code}`; it is reached from "1v1" in the header and
   from "Challenge to a 1v1" in a friend's or group member's three-dot menu. Those menus do not
   fill in the opponent, and nobody is notified: the host sends the link themselves. The first
@@ -325,8 +325,9 @@ holds its invite link, who is shown a preview (below).
   Each score carries its round, so a late one cannot count in the next game, and everything the
   page keeps about a game goes by round too. Someone who asked and then left is asked again.
   The button turns into a tinted "Requested" with a tick, and keeps one width whatever it says.
-- A player without an account is known by the token they got on accepting
-  (`zetamaxx.challengeToken` in `localStorage`); anyone signed in by their account.
+- Neither player needs an account. One without is known by the token they got on making or
+  accepting the challenge (`zetamaxx.challengeTokens` in `localStorage`, the last ten), and is
+  called "Guest"; anyone signed in by their account. A host with an account gets no token.
 - The screen is the ordinary game's, with the opponent's name and score beside the player's own and, in
   place of the dot between them, a mark: a green triangle up (ahead), a yellow dot (within one problem), a red
   triangle down (behind), in `--ahead`, `--even` and `--danger`. Hiding the score hides both

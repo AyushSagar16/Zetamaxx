@@ -28,32 +28,44 @@ export function playerName(player: ChallengePlayer): string {
   return player.user ? player.user.display_name || player.user.username : "Guest";
 }
 
+/** What an invitation says. A host without an account has no name to give. */
+export function inviteTitle(host: ChallengePlayer): string {
+  return host.user ? `${playerName(host)} challenged you to a 1v1` : "You've been challenged to a 1v1";
+}
+
 /** The moment a game starts, on this page's own clock (`performance.now()`): the server says how
  *  long from its answer, which was written about half the round trip before it arrived. */
 export function startMoment(startsInMs: number, sentAt: number, receivedAt: number): number {
   return receivedAt - (receivedAt - sentAt) / 2 + startsInMs;
 }
 
-// A player with no account is known to the server by the token they were given on accepting. Only
-// the last one is kept: it is of no use once its challenge is over.
-const TOKEN_KEY = "zetamaxx.challengeToken";
-let unstored: { code: string; token: string } | null = null;
+// A player with no account is known to the server by the token they were given on making or
+// accepting a challenge. The last few are kept, newest first: a link sent earlier may still be
+// accepted after another challenge has been made.
+const TOKENS_KEY = "zetamaxx.challengeTokens";
+const TOKENS_KEPT = 10;
+type Held = { code: string; token: string };
+let held: Held[] = []; // for when storage is blocked: kept until the page is reloaded
+
+function readTokens(): Held[] {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(TOKENS_KEY) ?? "null");
+    if (Array.isArray(stored)) return stored.filter((one) => typeof one?.code === "string" && typeof one.token === "string");
+  } catch {
+    // Blocked or unreadable.
+  }
+  return held;
+}
 
 export function saveToken(code: string, token: string): void {
-  unstored = { code, token };
+  held = [{ code, token }, ...readTokens().filter((one) => one.code !== code)].slice(0, TOKENS_KEPT);
   try {
-    localStorage.setItem(TOKEN_KEY, JSON.stringify(unstored));
+    localStorage.setItem(TOKENS_KEY, JSON.stringify(held));
   } catch {
-    // Storage blocked: kept until the page is reloaded.
+    // Kept in `held`.
   }
 }
 
 export function readToken(code: string): string | null {
-  if (unstored?.code === code) return unstored.token;
-  try {
-    const stored = JSON.parse(localStorage.getItem(TOKEN_KEY) ?? "null");
-    return stored?.code === code && typeof stored.token === "string" ? stored.token : null;
-  } catch {
-    return null;
-  }
+  return [...readTokens(), ...held].find((one) => one.code === code)?.token ?? null;
 }

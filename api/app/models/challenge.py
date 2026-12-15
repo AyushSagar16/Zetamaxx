@@ -23,14 +23,16 @@ class Challenge(Base):
     starts_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     round: Mapped[int] = mapped_column(Integer, nullable=False, default=1)  # goes up with each rematch
 
-    host_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
+    # A player may have no account. A token, which only their browser has, then says who they are:
+    # the host has one only without an account, the guest always.
+    host_token: Mapped[str | None] = mapped_column(String(43))
+    host_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
     host_score: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     host_done: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     host_rematch: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)  # asked for another game
     host_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
-    # The other seat is taken once `guest_token` is set. Its holder may have no account, so the
-    # token, which only their browser has, is what says who they are.
+    # The other seat is taken once `guest_token` is set.
     guest_token: Mapped[str | None] = mapped_column(String(43))
     guest_user_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"))
     guest_score: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -38,5 +40,5 @@ class Challenge(Base):
     guest_rematch: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     guest_seen_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
 
-    host: Mapped[User] = relationship(foreign_keys=[host_user_id], lazy="joined")
+    host: Mapped[User | None] = relationship(foreign_keys=[host_user_id], lazy="joined")
     guest: Mapped[User | None] = relationship(foreign_keys=[guest_user_id], lazy="joined")

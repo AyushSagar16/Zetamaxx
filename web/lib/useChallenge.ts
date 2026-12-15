@@ -51,7 +51,7 @@ export function useChallenge(code: string) {
       const next = await api<Challenge & { token?: string }>(`/challenges/${encodeURIComponent(code)}/${action}`, {
         method: "POST",
         // Accepting says which settings were on the page, in case the host has just changed them.
-        body: action === "accept" ? { settings: shown.current } : { token: readToken(code) },
+        body: { token: readToken(code), settings: action === "accept" ? shown.current : undefined },
       });
       if (next.token) saveToken(code, next.token);
       receive(next, sentAt);
@@ -65,7 +65,10 @@ export function useChallenge(code: string) {
   const changeSettings = useCallback(
     async (settings: GameSettings) => {
       const sentAt = performance.now();
-      const next = await api<Challenge>(`/challenges/${encodeURIComponent(code)}`, { method: "PATCH", body: { settings } });
+      const next = await api<Challenge>(`/challenges/${encodeURIComponent(code)}`, {
+        method: "PATCH",
+        body: { token: readToken(code), settings },
+      });
       receive(next, sentAt);
       actedAt.current = performance.now();
       syncNow.current();

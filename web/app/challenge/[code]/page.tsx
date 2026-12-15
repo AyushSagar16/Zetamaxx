@@ -4,6 +4,7 @@ import { RequestTime } from "@/components/RequestTime";
 import { ChallengeSkeleton, ChallengeView } from "@/components/views/ChallengeView";
 import { apiGet } from "@/lib/og";
 import { SITE_CARD } from "@/lib/site";
+import { inviteTitle } from "@/lib/challenge";
 import type { Challenge } from "@/lib/types";
 
 // What a chat writes beside the challenge's card (opengraph-image.tsx): who is challenging, and how long
@@ -15,7 +16,7 @@ export async function generateMetadata({ params }: PageProps<"/challenge/[code]"
     title: "1v1 · Zetamaxx",
     openGraph: {
       ...SITE_CARD,
-      title: challenge ? `${challenge.host.user?.username} challenged you to a 1v1` : "A 1v1 on Zetamaxx",
+      title: challenge ? inviteTitle(challenge.host) : "A 1v1 on Zetamaxx",
       description: challenge
         ? `${challenge.settings.duration} seconds of mental math, the same problems for both of you. Whoever solves more wins.`
         : "The same problems, the same time. Whoever solves more wins.",

@@ -1,19 +1,18 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { ChallengeSettings } from "@/components/ChallengeSettings";
 import { Skeleton } from "@/components/Skeleton";
 import { NarrowPage } from "@/components/layout";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { api, errorMessage } from "@/lib/api";
+import { saveToken } from "@/lib/challenge";
 import { useMe } from "@/lib/hooks";
 import { readChallengeSettings, saveChallengeSettings } from "@/lib/prefs";
 import { STANDARD, cloneSettings, isStandard, validateSettings, type GameSettings } from "@/lib/settings";
 import type { Challenge } from "@/lib/types";
-import { cn } from "@/lib/utils";
 
 /** As wide as an operation's name and both its ranges need on one line, and no wider. */
 export const FORM_WIDTH = "max-w-md";
@@ -88,9 +87,9 @@ export function ChallengeForm({
 }
 
 /** Where a 1v1 begins: its settings, and the button that makes a link to send. Reached from the
- *  header and from a friend's or group member's menu. Only someone signed in can make one. */
+ *  header and from a friend's or group member's menu, and open to anyone, with an account or not. */
 export function NewChallengeView() {
-  const { isLoaded, isSignedIn } = useMe();
+  const { isLoaded } = useMe(); // until then a signed-in player would be taken for a guest
   const router = useRouter();
   const heading = <FormHeading title="Start a 1v1">Same problems, same time. Whoever solves more wins.</FormHeading>;
   if (!isLoaded) {
@@ -109,24 +108,16 @@ export function NewChallengeView() {
     <NarrowPage className={FORM_WIDTH}>
       <div className="fade-in">
         {heading}
-        {isSignedIn ? (
-          <ChallengeForm
-            initial={readChallengeSettings()}
-            action="Create challenge link"
-            busy="Creating…"
-            onSave={async (settings) => {
-              const { code } = await api<Challenge>("/challenges", { method: "POST", body: { settings } });
-              router.push(`/challenge/${code}`);
-            }}
-          />
-        ) : (
-          <div className="mt-6">
-            <Link href={`/sign-in?redirect_url=${encodeURIComponent("/challenge")}`} className={cn(buttonVariants({ variant: "primary" }))}>
-              Sign in to challenge someone
-            </Link>
-            <p className="mt-3 text-sm text-muted">Your opponent won&apos;t need an account.</p>
-          </div>
-        )}
+        <ChallengeForm
+          initial={readChallengeSettings()}
+          action="Create challenge link"
+          busy="Creating…"
+          onSave={async (settings) => {
+            const { code, token } = await api<Challenge & { token: string | null }>("/challenges", { method: "POST", body: { settings } });
+            if (token) saveToken(code, token); // no account: this is what makes them the host
+            router.push(`/challenge/${code}`);
+          }}
+        />
       </div>
     </NarrowPage>
   );

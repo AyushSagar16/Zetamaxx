@@ -12,8 +12,8 @@ export const contentType = "image/png";
 export default async function Image({ params }: { params: Promise<{ code: string }> }) {
   const { code } = await params;
   const challenge = await apiGet<Challenge>(`/challenges/${encodeURIComponent(code)}`);
-  const user = challenge?.host.user;
-  if (!challenge || !user) return siteCard();
+  if (!challenge) return siteCard();
+  const user = challenge.host.user ?? { username: "Guest", display_name: null, avatar_url: null };
   const { duration, ops } = challenge.settings;
   return subjectCard({
     badge: <RoundBadge src={await picture(user.avatar_url)} initials={initialsOf(user)} colour={avatarColour(user.username)} />,
