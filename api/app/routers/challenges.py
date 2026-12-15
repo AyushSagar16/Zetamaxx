@@ -9,6 +9,7 @@ Nothing here is saved to a match history and no record comes of it, so unlike `g
 scores are the ones the browsers report.
 """
 
+import re
 import secrets
 from datetime import datetime, timedelta
 from typing import Literal
@@ -30,13 +31,16 @@ from app.services.visibility import sees_names
 
 router = APIRouter(prefix="/api/challenges", tags=["challenges"])
 
-LIFETIME = timedelta(hours=24)  # from when it is made, and again from when it is started
+LIFETIME = timedelta(hours=24)  # from when it is made, and again from when it is accepted and started
 COUNTDOWN = timedelta(seconds=4)  # 3, 2, 1, and a second for the other browser to hear of it
 # How long after the end a last score may still arrive. Then the result stands, whoever is missing.
 FINAL_GRACE = timedelta(seconds=5)
 # A player not heard from for this long is taken to have left the page.
 AWAY_AFTER = timedelta(seconds=10)
 SEEN_EVERY = timedelta(seconds=3)  # how often that is written down
+
+TOKEN = re.compile(r"[\w-]{43}", re.ASCII)  # 32 random bytes, as `token_urlsafe` writes them
+SETTINGS_CHANGED = APIError(409, "settings_changed", "The settings have just changed. Take a look and accept again")
 
 Role = Literal["host", "guest"]
 
@@ -56,6 +60,9 @@ class ChangeIn(ChallengeIn, TokenIn):
 
 
 class AcceptIn(TokenIn):
+    """`token` is one the browser made up and kept before asking, so that a player whose answer was
+    lost on the way can ask again and still be the one who accepted."""
+
     settings: GameSettings | None = None  # what the player was shown
 
 
@@ -105,6 +112,12 @@ def _phase(challenge: Challenge, now: datetime) -> str:
     return "finished" if both_done or now > _ends_at(challenge) + FINAL_GRACE else "playing"
 
 
+def _counting(challenge: Challenge, now: datetime) -> bool:
+    """Whether scores still count: from the start until a few seconds after the end. Being done does not
+    close it, because the same player may have the page open twice."""
+    return challenge.starts_at is not None and challenge.starts_at <= now <= _ends_at(challenge) + FINAL_GRACE
+
+
 def _matches(token: str | None, expected: str | None) -> bool:
     return bool(token and expected) and secrets.compare_digest(token.encode(), expected.encode())
 
@@ -116,7 +129,8 @@ def _role(challenge: Challenge, user: User | None, token: str | None) -> Role | 
         return "guest"
     if _matches(token, challenge.host_token):
         return "host"
-    if _matches(token, challenge.guest_token):
+    # An account's seat is not for another account on the same browser, which still has its token.
+    if _matches(token, challenge.guest_token) and (user is None or challenge.guest_user_id is None):
         return "guest"
     return None
 
@@ -226,19 +240,28 @@ async def accept_challenge(
     if role is None:
         # The host can change the settings until someone accepts. Nobody is held to ones they did not see.
         if body and body.settings and challenge.guest_token is None and body.settings.as_dict() != challenge.settings:
-            raise APIError(409, "settings_changed", "The settings have just changed. Take a look and accept again")
+            raise SETTINGS_CHANGED
+        now = utcnow()
+        offered = body.token if body and body.token and TOKEN.fullmatch(body.token) else None
         # Only a free seat is taken, so of two people accepting at once one gets it.
         taken = await session.execute(
             update(Challenge)
             .where(Challenge.id == challenge.id, Challenge.guest_token.is_(None))
             .values(
-                guest_token=secrets.token_urlsafe(32), guest_user_id=user.id if user else None, guest_seen_at=utcnow()
+                guest_token=offered or secrets.token_urlsafe(32),
+                guest_user_id=user.id if user else None,
+                guest_seen_at=now,
+                expires_at=now + LIFETIME,
             )
         )
-        await session.commit()
         if taken.rowcount == 0:
             raise APIError(409, "challenge_taken", "Someone else has already accepted this challenge")
+        # The settings can no longer change, but may have since they were compared above.
         challenge = await _load(session, code)
+        if body and body.settings and body.settings.as_dict() != challenge.settings:
+            await session.rollback()
+            raise SETTINGS_CHANGED
+        await session.commit()
     return {**_out(challenge, "guest", user), "token": challenge.guest_token}
 
 
@@ -324,20 +347,25 @@ async def sync_challenge(
         return _out(challenge, None, user)
 
     now = utcnow()
+    mine = Challenge.id == challenge.id
     changed = False
     seen_at = getattr(challenge, f"{role}_seen_at")
     if seen_at is None or now - seen_at >= SEEN_EVERY:
-        setattr(challenge, f"{role}_seen_at", now)
+        await session.execute(update(Challenge).where(mine).values({f"{role}_seen_at": now}))
         changed = True
-    counting = challenge.starts_at is not None and challenge.starts_at <= now and _phase(challenge, now) == "playing"
-    if counting and body.round == challenge.round and not getattr(challenge, f"{role}_done"):
-        # A score only rises: a page reloaded in the middle of a game starts by reporting 0.
-        if body.score > getattr(challenge, f"{role}_score"):
-            setattr(challenge, f"{role}_score", body.score)
-            changed = True
+    score, done = getattr(challenge, f"{role}_score"), getattr(challenge, f"{role}_done")
+    if _counting(challenge, now) and (body.score > score or (body.done and not done)):
+        # Written in one statement each, against the row as it is by then: another call of this
+        # player's (a second tab, a retry) or a rematch may have come between. A score only
+        # rises: a page reloaded in the middle of a game, or a tab nobody plays in, reports 0.
+        this_round = (mine, Challenge.round == body.round)
+        score_column = getattr(Challenge, f"{role}_score")
+        await session.execute(
+            update(Challenge).where(*this_round, score_column < body.score).values({f"{role}_score": body.score})
+        )
         if body.done:
-            setattr(challenge, f"{role}_done", True)
-            changed = True
+            await session.execute(update(Challenge).where(*this_round).values({f"{role}_done": True}))
+        changed = True
     if changed:
         await session.commit()
         # The other player may have written their half of the row meanwhile.

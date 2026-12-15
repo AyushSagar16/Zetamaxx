@@ -1,10 +1,11 @@
 from datetime import timedelta
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 
 from app.db import SessionLocal
 from app.game.settings import STANDARD
 from app.models import Challenge, Game
+from app.routers import challenges
 from tests.conftest import auth
 
 SHORT = {**STANDARD, "duration": 30}
@@ -111,12 +112,14 @@ async def test_scores_count_only_during_the_game_and_never_fall(client, make_use
     assert (await sync(client, code, ada, score=0))["host"]["score"] == 3  # reloaded
     clock.shift(timedelta(seconds=29))
     await sync(client, code, ada, score=4, done=True)
-    assert (await sync(client, code, ada, score=50))["host"]["score"] == 4  # that was the last one
+    # Still within the last seconds: another tab of theirs may have been done first, with less.
+    assert (await sync(client, code, ada, score=5, done=True))["host"]["score"] == 5
     # The other player never came back: the result stands after a few seconds.
     assert (await sync(client, code, ada))["phase"] == "playing"
     clock.shift(timedelta(seconds=6))
     final = await sync(client, code, token=token, score=40, done=True)
     assert (final["phase"], final["guest"]["score"]) == ("finished", 0)
+    assert (await sync(client, code, ada, score=50))["host"]["score"] == 5
 
 
 async def test_a_player_who_stops_calling_is_away(client, make_user, clock):
@@ -250,3 +253,56 @@ async def test_a_host_with_an_account_gets_no_token(client, make_user):
     ada = await make_user("ada")
     r = await client.post("/api/challenges", json={"settings": SHORT}, headers=auth(ada))
     assert r.json()["token"] is None
+
+
+async def test_accepting_again_with_the_same_token_is_the_same_player(client, make_user, clock):
+    ada = await make_user("ada")
+    code = await create(client, ada)
+    url, token = f"/api/challenges/{code}/accept", "t" * 43
+    clock.shift(timedelta(hours=23, minutes=59))
+    for _ in range(2):  # the first answer may have been lost on the way
+        r = await client.post(url, json={"token": token})
+        assert (r.status_code, r.json()["token"]) == (200, token)
+    assert (await client.post(url, json={"token": "u" * 43})).json()["error"]["code"] == "challenge_taken"
+    clock.shift(timedelta(minutes=5))  # accepting late leaves time to start
+    assert (await begin(client, code, ada)).status_code == 200
+
+
+async def test_a_short_token_is_replaced(client, make_user):
+    code = await create(client, await make_user("ada"))
+    r = await client.post(f"/api/challenges/{code}/accept", json={"token": "guess"})
+    assert len(r.json()["token"]) == 43
+
+
+async def test_a_players_token_is_not_for_another_account(client, make_user):
+    ada, alan, emmy = [await make_user(name) for name in ("ada", "alan", "emmy")]
+    code = await create(client, ada)
+    token = (await accept(client, code, alan)).json()["token"]
+    assert (await sync(client, code, emmy, token=token))["role"] is None
+    assert (await sync(client, code, token=token))["role"] == "guest"  # alan, whose session has lapsed
+
+
+async def test_settings_changed_while_accepting(client, make_user, monkeypatch):
+    """The change comes after the settings were compared and before the seat is taken."""
+    code = await create(client, await make_user("ada"))
+    real, loads = challenges._load, 0
+
+    async def load(session, code):
+        nonlocal loads
+        loads += 1
+        challenge = await real(session, code)
+        if loads == 1:
+            async with SessionLocal() as other:
+                await other.execute(update(Challenge).values(settings=STANDARD))
+                await other.commit()
+            await session.rollback()
+            challenge = await real(session, code)
+            session.expunge(challenge)
+            challenge.settings = SHORT  # what had been read
+        return challenge
+
+    monkeypatch.setattr(challenges, "_load", load)
+    r = await client.post(f"/api/challenges/{code}/accept", json={"settings": SHORT})
+    assert r.json()["error"]["code"] == "settings_changed"
+    monkeypatch.undo()
+    assert (await sync(client, code))["phase"] == "open"
