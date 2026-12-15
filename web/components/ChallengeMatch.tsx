@@ -1,0 +1,203 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { HideToggle } from "@/components/HideToggle";
+import { playerName, standing, type Standing } from "@/lib/challenge";
+import { GameEngine, type SolvedProblem } from "@/lib/engine";
+import { saveHideScore, saveHideTimer, useHideScore, useHideTimer } from "@/lib/prefs";
+import type { GameSettings } from "@/lib/settings";
+import { useSettingsOpen } from "@/lib/settingsDialog";
+import { digitsOnly, displaySeconds } from "@/lib/timer";
+import type { ChallengePlayer } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+const STANDINGS: Record<Standing, { label: string; colour: string; shape: string }> = {
+  ahead: { label: "You're ahead", colour: "text-ahead", shape: "M6 2 11 10H1Z" },
+  even: { label: "About even", colour: "text-even", shape: "M6 2a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z" },
+  behind: { label: "You're behind", colour: "text-danger", shape: "M6 10 1 2h10Z" },
+};
+
+/** How the player is doing: green and up when ahead, a yellow dot when about even, red and down
+ *  when behind. The shape says it too, for anyone who cannot tell the colours apart. */
+function StandingMark({ mine, theirs }: { mine: number; theirs: number }) {
+  const { label, colour, shape } = STANDINGS[standing(mine, theirs)];
+  return (
+    <span title={label} className={cn("shrink-0 transition-colors duration-150", colour)} data-testid="standing">
+      <svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor" stroke="currentColor" strokeWidth="1" strokeLinejoin="round" aria-hidden="true">
+        <path d={shape} />
+      </svg>
+      <span className="sr-only">{label}</span>
+    </span>
+  );
+}
+
+type Props = {
+  seed: number;
+  settings: GameSettings;
+  /** When the clock starts, as a `performance.now()` reading; before it, the countdown shows. */
+  startAt: number;
+  /** The score the server has for this player. More than 0 when the page was reloaded during the game. */
+  savedScore: number;
+  opponent: ChallengePlayer;
+  onScore: (score: number) => void;
+  onFinish: (problems: SolvedProblem[]) => void;
+};
+
+/** A 1v1 while it is played, from the countdown to the last second. The screen is the ordinary
+ *  game's (components/Game.tsx) with the opponent's score beside the clock. It cannot be restarted,
+ *  and the clock does not stop for a page that is left or reloaded: coming back carries on. */
+export function ChallengeMatch({ seed, settings: latest, startAt, savedScore, opponent, onScore, onFinish }: Props) {
+  // Every answer from the server brings an equal copy; the first is kept, so nothing starts over.
+  const [settings] = useState(latest);
+  const settingsOpen = useSettingsOpen();
+  const hideScore = useHideScore();
+  const hideTimer = useHideTimer();
+  const [view, setView] = useState({ display: "", score: savedScore });
+  // What the clock says: the seconds left, and during the countdown the seconds until it starts.
+  const [clock, setClock] = useState({ seconds: settings.duration, countdown: 0 });
+  const engineRef = useRef<GameEngine | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const barRef = useRef<HTMLDivElement>(null);
+  const first = useRef({ savedScore, onFinish });
+  useEffect(() => {
+    first.current.onFinish = onFinish;
+  }, [onFinish]);
+
+  useEffect(() => {
+    let frame = 0;
+    const tick = () => {
+      const now = performance.now();
+      const countdown = Math.max(0, Math.ceil((startAt - now) / 1000));
+      if (countdown === 0 && !engineRef.current) {
+        const engine = new GameEngine(seed, settings, startAt);
+        // Back on the problem the player had reached, when the page was reloaded.
+        for (let i = 0; i < first.current.savedScore; i++) engine.submit(String(engine.current.answer), startAt);
+        engineRef.current = engine;
+        setView({ display: engine.current.display, score: engine.score });
+      }
+      const seconds = countdown > 0 ? settings.duration : displaySeconds(engineRef.current?.remaining(now) ?? 0);
+      setClock((shown) => (shown.seconds === seconds && shown.countdown === countdown ? shown : { seconds, countdown }));
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    // A timeout, not the frames, ends the game: they pause while the tab is out of sight.
+    const end = setTimeout(
+      () => first.current.onFinish(engineRef.current?.solved ?? []),
+      startAt + settings.duration * 1000 - performance.now(),
+    );
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(end);
+    };
+  }, [seed, settings, startAt]);
+
+  // As on the ordinary game's page, the footer stays out of sight (globals.css).
+  useEffect(() => {
+    document.documentElement.dataset.game = "";
+    return () => {
+      delete document.documentElement.dataset.game;
+    };
+  }, []);
+
+  // The settings window (for the player's own games) can be opened over this one, whose clock runs
+  // on. While it is up it has the focus; afterwards the answer field has it again.
+  useEffect(() => {
+    if (!settingsOpen) queueMicrotask(() => inputRef.current?.focus());
+  }, [settingsOpen]);
+
+  function onInput(event: React.FormEvent<HTMLInputElement>) {
+    const el = event.currentTarget;
+    const digits = digitsOnly(el.value);
+    if (digits !== el.value) el.value = digits;
+    const engine = engineRef.current;
+    if (!engine) {
+      el.value = ""; // still counting down
+      return;
+    }
+    if (engine.submit(digits, performance.now())) {
+      el.value = "";
+      setView({ display: engine.current.display, score: engine.score });
+      onScore(engine.score);
+    }
+  }
+
+  const toggled = (save: (on: boolean) => void, on: boolean) => {
+    save(on);
+    inputRef.current?.focus();
+  };
+
+  const counting = clock.countdown > 0 || !view.display;
+  return (
+    <main className="relative mx-auto flex w-full max-w-content flex-1 flex-col px-4">
+      <div ref={barRef} className="nums flex justify-between gap-4 pt-4 text-sm text-muted">
+        <span className="flex shrink-0 gap-2">
+          <span data-testid="mode">1v1</span>
+          <span aria-hidden="true">·</span>
+          <HideToggle name="scores" hidden={hideScore} onToggle={() => toggled(saveHideScore, !hideScore)}>
+            <span aria-live="polite" data-testid="score">
+              {hideScore ? "Hidden" : `Score ${view.score}`}
+            </span>
+          </HideToggle>
+        </span>
+        <span className="flex min-w-0 gap-4">
+          {/* The opponent. Hiding the score hides theirs as well; the mark stays. */}
+          <span className="flex min-w-0 items-center gap-1.5" data-testid="opponent">
+            <StandingMark mine={view.score} theirs={opponent.score} />
+            <span className="max-w-40 truncate">{playerName(opponent)}</span>
+            {!hideScore && <span className="min-w-[2ch] text-right">{opponent.score}</span>}
+          </span>
+          <HideToggle name="timer" hidden={hideTimer} onToggle={() => toggled(saveHideTimer, !hideTimer)} end>
+            <span aria-label={hideTimer ? undefined : "Seconds left"} data-testid="timer">
+              {hideTimer ? "Hidden" : clock.seconds}
+            </span>
+          </HideToggle>
+        </span>
+      </div>
+
+      {/* The problem's line sits where the ordinary game has it. */}
+      <section className="flex flex-1 flex-col items-center pt-8">
+        <div className="flex min-h-0 flex-[1.4] basis-0 flex-col justify-end pb-2">
+          {counting && <p className="text-sm text-muted">Get ready</p>}
+        </div>
+        <div className="flex h-16 shrink-0 items-center justify-center sm:h-20">
+          {counting ? (
+            <p key={clock.countdown} role="timer" className="label-in nums text-[40px] font-medium leading-tight text-accent-ink sm:text-[64px]" data-testid="countdown">
+              {clock.countdown || ""}
+            </p>
+          ) : (
+            <p
+              key={view.score}
+              className={cn("nums text-[40px] font-medium leading-tight sm:text-[64px]", view.score > 0 && "correct-flash")}
+              data-testid="problem"
+            >
+              {view.display}
+            </p>
+          )}
+        </div>
+        <div className="flex min-h-0 w-full flex-[5] basis-0 flex-col items-center gap-4 pt-4">
+          <input
+            ref={inputRef}
+            onInput={onInput}
+            onBlur={(event) => {
+              // Keep typing focus unless the player tabbed to a switch in the top bar.
+              const other = event.relatedTarget;
+              if (settingsOpen || (other instanceof Node && barRef.current?.contains(other))) return;
+              requestAnimationFrame(() => inputRef.current?.focus());
+            }}
+            autoFocus
+            inputMode="numeric"
+            pattern="[0-9]*"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            aria-label="Answer"
+            data-testid="answer"
+            className="nums w-56 border-b border-border bg-transparent pb-1 text-center text-[40px] font-medium leading-tight outline-none focus:border-text focus-visible:outline-none sm:w-72 sm:text-[64px]"
+          />
+          {/* A phone opens its keyboard only for a tap, and this screen arrives without one. */}
+          {counting && <p className="hidden text-sm text-muted pointer-coarse:block">Tap the line to open your keyboard</p>}
+        </div>
+      </section>
+    </main>
+  );
+}

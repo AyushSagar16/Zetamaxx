@@ -1,0 +1,228 @@
+"use client";
+
+import { useMutation } from "@tanstack/react-query";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
+import { ChallengeMatch } from "@/components/ChallengeMatch";
+import { CopyField } from "@/components/CopyField";
+import { ResultsDetails } from "@/components/Results";
+import { Skeleton } from "@/components/Skeleton";
+import { ProblemsCard } from "@/components/StartScreen";
+import { Versus } from "@/components/Versus";
+import { NarrowPage } from "@/components/layout";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { ApiError, errorMessage } from "@/lib/api";
+import { challengeLink, playerName, sides } from "@/lib/challenge";
+import type { SolvedProblem } from "@/lib/engine";
+import { useMe } from "@/lib/hooks";
+import type { Challenge } from "@/lib/types";
+import { useChallenge } from "@/lib/useChallenge";
+import { cn } from "@/lib/utils";
+
+/** The page's one button, as wide as the card under it. */
+const ACTION = "h-11 w-full rounded-card";
+const LINK = "text-accent-ink underline-offset-4 hover:underline";
+
+export function ChallengeSkeleton() {
+  return (
+    <NarrowPage busy>
+      <div className="flex flex-col items-center" aria-hidden="true">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="mt-2 h-8 w-64" />
+        <Skeleton className="mt-8 h-24 w-full" />
+      </div>
+      <Skeleton className="mt-6 h-11 rounded-card" />
+      <Skeleton className="mt-6 h-40 rounded-card" />
+    </NarrowPage>
+  );
+}
+
+/** A challenge that cannot be played: why not, and somewhere to go. */
+function Notice({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <NarrowPage>
+      <div className="text-center">
+        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+        <p className="mt-2 text-sm text-muted">{children}</p>
+        <Link href="/" className={cn(buttonVariants({ variant: "secondary" }), "mt-6")}>
+          Play a game
+        </Link>
+      </div>
+    </NarrowPage>
+  );
+}
+
+/** Everything before the game: the link for the host to send, the challenge for whoever opens
+ *  it, and the wait for the host once it is accepted. */
+function Lobby({ challenge, act, refresh }: { challenge: Challenge; act: (action: "accept" | "start") => Promise<void>; refresh: () => void }) {
+  const { isSignedIn } = useMe();
+  const { code, phase, role, host, settings } = challenge;
+  const { me, opponent } = sides(challenge);
+  const action = useMutation({
+    mutationFn: act,
+    onError: refresh, // someone else may have just taken the seat: the page then says so
+  });
+  const hostName = playerName(host);
+
+  const title =
+    role === "host" ? (phase === "open" ? "Send your opponent the link" : `${playerName(opponent!)} accepted`)
+    : role === "guest" ? "You're in"
+    : `${hostName} challenged you`;
+
+  return (
+    <NarrowPage>
+      <div className="fade-in">
+        <header className="text-center" aria-live="polite">
+          <p className="text-sm text-muted">1v1</p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight [overflow-wrap:anywhere]">{title}</h1>
+        </header>
+
+        <Versus me={me} opponent={opponent} isPlayer={role !== null} className="mt-8" />
+
+        <div className="mt-6">
+          {role === "host" && phase === "open" && <CopyField label="Challenge link" value={challengeLink(window.location.origin, code)} />}
+          {role === "host" && phase === "ready" && (
+            <>
+              <Button variant="primary" autoFocus className={ACTION} disabled={action.isPending} onClick={() => action.mutate("start")} data-testid="start-challenge">
+                {action.isPending ? "Starting…" : "Start the game"}
+              </Button>
+              {!opponent!.here && (
+                <p className="mt-3 text-center text-sm text-muted">{playerName(opponent!)} may have closed the page. If you start now, they could miss it.</p>
+              )}
+            </>
+          )}
+          {role === "guest" && (
+            <p className="text-center text-sm text-muted">
+              The game begins when {hostName} starts it. Keep this page open.
+            </p>
+          )}
+          {role === null && (
+            <>
+              <Button variant="primary" autoFocus className={ACTION} disabled={action.isPending} onClick={() => action.mutate("accept")} data-testid="accept-challenge">
+                {action.isPending ? "Accepting…" : "Accept challenge"}
+              </Button>
+              {!isSignedIn && (
+                <p className="mt-3 text-center text-sm text-muted">
+                  You&apos;ll play as a guest, or{" "}
+                  <Link href={`/sign-in?redirect_url=${encodeURIComponent(`/challenge/${code}`)}`} className={LINK}>
+                    sign in
+                  </Link>{" "}
+                  first.
+                </p>
+              )}
+            </>
+          )}
+          {action.isError && (
+            <p role="alert" className="mt-3 text-center text-sm text-danger">
+              {errorMessage(action.error)}
+            </p>
+          )}
+        </div>
+
+        <ProblemsCard settings={settings} withLength className="mt-6" />
+        <p className="mt-4 text-center text-xs leading-5 text-muted">
+          {role === "host" && phase === "open" ? (
+            <>
+              Keep this page open: you start the game once they accept.{" "}
+              <Link href="/challenge" className={LINK}>
+                Change settings
+              </Link>
+            </>
+          ) : (
+            "You both get the same problems. An answer counts the moment it is right, with no Enter."
+          )}
+        </p>
+      </div>
+    </NarrowPage>
+  );
+}
+
+function ChallengeResult({ challenge, problems }: { challenge: Challenge; problems: SolvedProblem[] }) {
+  const { isSignedIn } = useMe();
+  const { me, opponent } = sides(challenge);
+  const name = playerName(opponent!);
+  // The page's own count until the server has it.
+  const mine = Math.max(me!.score, problems.length);
+  const theirs = opponent!.score;
+  const final = challenge.phase === "finished";
+  const by = Math.abs(mine - theirs);
+  const title = !final ? "Time's up" : mine === theirs ? "It's a draw" : mine > theirs ? "You won" : `${name} won`;
+  return (
+    <main className="mx-auto w-full max-w-content flex-1 px-4 pb-10">
+      <section className="fade-in mx-auto mt-[10vh] w-full max-w-xl" aria-label="Results">
+        <header className="text-center" aria-live="polite">
+          <h1 className="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]" data-testid="challenge-result">
+            {title}
+          </h1>
+          <p className="mt-1 text-sm text-muted">
+            {!final ? `Waiting for ${name}'s final score…` : by === 0 ? "Same score" : `By ${by} ${by === 1 ? "problem" : "problems"}`}
+          </p>
+        </header>
+        <Versus me={me} opponent={opponent} scores={{ mine, theirs }} className="mx-auto mb-4 mt-8 max-w-sm" />
+        <ResultsDetails
+          problems={problems}
+          status={<span>1v1 games aren&apos;t saved to your match history.</span>}
+          actions={
+            <Link href={isSignedIn ? "/challenge" : "/"} className={buttonVariants({ variant: "primary" })}>
+              {isSignedIn ? "New challenge" : "Play a game"}
+            </Link>
+          }
+        />
+      </section>
+    </main>
+  );
+}
+
+function ChallengePage({ code }: { code: string }) {
+  const { challenge, error, startAt, report, act, refresh } = useChallenge(code);
+  // This player's own game, once its clock has run out here.
+  const [played, setPlayed] = useState<SolvedProblem[] | null>(null);
+
+  // The host is likely in another tab, sending the link: the tab's title tells them.
+  const accepted = challenge?.phase === "ready" && challenge.role === "host";
+  useEffect(() => {
+    if (!accepted) return;
+    const before = document.title;
+    document.title = "Challenge accepted! · Zetamaxx";
+    return () => {
+      document.title = before;
+    };
+  }, [accepted]);
+
+  if (error instanceof ApiError && error.status === 404) {
+    return <Notice title="This challenge link doesn't work">It may have expired (a challenge lasts a day), or the link may be incomplete.</Notice>;
+  }
+  if (!challenge) return error ? <Notice title="Couldn't load this challenge">{errorMessage(error)}</Notice> : <ChallengeSkeleton />;
+
+  const { phase, role, seed } = challenge;
+  if (role === null && phase !== "open") {
+    return <Notice title="This challenge is taken">Two players are already in it. Ask for a new link to play.</Notice>;
+  }
+  if (phase === "open" || phase === "ready") return <Lobby challenge={challenge} act={act} refresh={refresh} />;
+  if (phase === "playing" && !played && seed !== null && startAt !== null) {
+    const { me, opponent } = sides(challenge);
+    return (
+      <ChallengeMatch
+        seed={seed}
+        settings={challenge.settings}
+        startAt={startAt}
+        savedScore={me!.score}
+        opponent={opponent!}
+        onScore={report}
+        onFinish={(problems) => {
+          setPlayed(problems);
+          report(problems.length, true);
+        }}
+      />
+    );
+  }
+  return <ChallengeResult challenge={challenge} problems={played ?? []} />;
+}
+
+/** What a challenge's link opens, for both players and from start to finish: the lobby, the game
+ *  and the result are one address, so a reload at any point comes back to the same place. */
+export function ChallengeView() {
+  const { code } = useParams<{ code: string }>();
+  return <ChallengePage key={code} code={code} />;
+}
