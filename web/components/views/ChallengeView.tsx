@@ -109,7 +109,7 @@ function StartButton({ starting, onStart }: { starting: boolean; onStart: () => 
     return () => clearTimeout(timer);
   }, []);
   return (
-    <Button variant="primary" autoFocus className={ACTION} disabled={starting} onClick={() => ready.current && onStart()} data-testid="start-challenge">
+    <Button variant="primary" autoFocus className={ACTION} busy={starting} onClick={() => ready.current && onStart()} data-testid="start-challenge">
       {starting ? "Starting…" : "Start the game"}
     </Button>
   );
@@ -214,7 +214,7 @@ function Lobby({
               </p>
             )}
             {role === null && (
-              <Button variant="primary" className={ACTION} disabled={action.isPending} onClick={() => action.mutate("accept")} data-testid="accept-challenge">
+              <Button variant="primary" className={ACTION} busy={action.isPending} onClick={() => action.mutate("accept")} data-testid="accept-challenge">
                 {action.isPending ? "Accepting…" : "Accept challenge"}
               </Button>
             )}

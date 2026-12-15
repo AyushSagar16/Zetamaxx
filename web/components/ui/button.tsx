@@ -1,5 +1,6 @@
 import { Button as ButtonPrimitive } from "@base-ui/react/button";
 import { cva, type VariantProps } from "class-variance-authority";
+import { SpinnerIcon } from "@/components/ui/icons";
 import { cn } from "@/lib/utils";
 
 /** Every button dips a little while it is pressed. The button look as a class string, for links that should look like buttons:
@@ -48,8 +49,27 @@ const buttonVariants = cva(
 );
 
 /** `type` is "button" unless said otherwise (Base UI's default), so a button in a form does not submit it. */
-function Button({ className, variant = "secondary", size = "md", ...props }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
-  return <ButtonPrimitive data-slot="button" className={cn(buttonVariants({ variant, size }), className)} {...props} />;
+function Button({
+  className,
+  variant = "secondary",
+  size = "md",
+  busy = false,
+  disabled,
+  children,
+  ...props
+}: ButtonPrimitive.Props & VariantProps<typeof buttonVariants> & { /** At work on the last press: a spinner before the label, and no more presses. It keeps its full colour, since it is not unavailable. */ busy?: boolean }) {
+  return (
+    <ButtonPrimitive
+      data-slot="button"
+      className={cn(buttonVariants({ variant, size }), busy && "disabled:cursor-progress disabled:opacity-100 data-disabled:cursor-progress data-disabled:opacity-100", className)}
+      disabled={disabled || busy}
+      aria-busy={busy || undefined}
+      {...props}
+    >
+      {busy && <SpinnerIcon />}
+      {children}
+    </ButtonPrimitive>
+  );
 }
 
 export { Button, buttonVariants };

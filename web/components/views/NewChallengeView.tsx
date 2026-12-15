@@ -2,7 +2,7 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useState, useSyncExternalStore, useTransition, type ReactNode } from "react";
 import { ActionBar } from "@/components/ActionBar";
 import { ChallengeSettings } from "@/components/ChallengeSettings";
 import { NarrowPage } from "@/components/layout";
@@ -31,6 +31,7 @@ export function ChallengeForm({
   initial,
   action,
   busy,
+  leaving = false,
   onSave,
   onCancel,
 }: {
@@ -38,6 +39,8 @@ export function ChallengeForm({
   action: string;
   /** What the button says meanwhile. */
   busy: string;
+  /** Saved, and the next page is on its way: the button stays busy until it is here. */
+  leaving?: boolean;
   onSave: (settings: GameSettings) => Promise<unknown>;
   onCancel?: () => void;
 }) {
@@ -49,12 +52,13 @@ export function ChallengeForm({
       return onSave(draft);
     },
   });
+  const working = save.isPending || leaving;
   const trouble = problem ?? (save.isError ? errorMessage(save.error) : null);
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        if (!problem && !save.isPending) save.mutate();
+        if (!problem && !working) save.mutate();
       }}
     >
       <div className="mt-10">
@@ -78,8 +82,8 @@ export function ChallengeForm({
         }
       >
         <div className="flex gap-3">
-          <Button type="submit" variant="primary" className="h-11 flex-1" disabled={!!problem || save.isPending}>
-            {save.isPending ? busy : action}
+          <Button type="submit" variant="primary" className="h-11 flex-1" disabled={!!problem} busy={working}>
+            {working ? busy : action}
           </Button>
           {onCancel && (
             <Button className="h-11" onClick={onCancel}>
@@ -100,6 +104,7 @@ export function ChallengeForm({
  *  form is laid out unseen, so that nothing moves when it shows. */
 export function NewChallengeView() {
   const router = useRouter();
+  const [leaving, leave] = useTransition();
   const inBrowser = useSyncExternalStore(
     () => () => {},
     () => true,
@@ -113,11 +118,12 @@ export function NewChallengeView() {
           initial={inBrowser ? readChallengeSettings() : STANDARD}
           action="Create challenge link"
           busy="Creating…"
+          leaving={leaving}
           onSave={async (settings) => {
             const { code, token } = await api<Challenge & { token: string | null }>("/challenges", { method: "POST", body: { settings } });
             if (token) saveToken(code, token); // no account: this is what makes them the host
             // Scrolled as it is: the next page is about as tall, so its button comes up near this one.
-            router.push(`/challenge/${code}`, { scroll: false });
+            leave(() => router.push(`/challenge/${code}`, { scroll: false }));
           }}
         />
       </div>

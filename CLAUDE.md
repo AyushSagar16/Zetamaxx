@@ -533,7 +533,8 @@ own source now: edit them there. The app's composites sit outside that folder
 - Windows, menus and popovers ease in over 150 ms and out over 100 ms with CSS transitions on
   Base UI's `data-starting-style` / `data-ending-style` (`POPUP_MOTION` in `ui/popover.tsx`; the
   settings window slides up 6px as the page dims), each with `motion-reduce:transition-none`.
-  The tooltip stays instant. Every `Button` dips to 97% while pressed. Content that arrives in
+  The tooltip stays instant. Every `Button` dips to 97% while pressed; one that waits for the server
+  takes `busy` (a spinner before its label, no more presses, full colour). Content that arrives in
   the page uses `.fade-in`; a line joining a list that measures itself uses `.appear` (opacity
   only). Toasts are
   sonner (`ui/sonner.tsx`), with its motion brought to 160 ms on `--ease` in `globals.css`.
