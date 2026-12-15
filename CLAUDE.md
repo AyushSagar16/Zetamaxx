@@ -22,7 +22,7 @@ push to `main`, and a failure blocks the deploy.
 ## Layout
 
 - `api/`: FastAPI on Python 3.15, managed with `uv`. SQLAlchemy 2.1 async over SQLite, Alembic.
-  - `app/routers/`: `auth` (`/api/me`), `games`, `stats`, `groups`, `friends`, `admin`
+  - `app/routers/`: `auth` (`/api/me`), `games`, `stats`, `groups`, `friends`, `challenges`, `admin`
   - `app/services/`: `validation` (game submission), `stats`, `visibility`, `localtime`, `clerk`
   - `app/game/`: `prng`, `generator`, `settings`, `fixture` (regenerates the shared fixture)
   - `app/auth.py`: Clerk JWT verification and the `optional_user` / `require_user` /
@@ -34,7 +34,7 @@ push to `main`, and a failure blocks the deploy.
     table's order and totals)
   - `content/`: the legal pages' text, as markdown (see "Footer and legal pages").
   - `scripts/brand.mjs`: draws the site's link card and the icons from the mark; `lib/og.tsx` draws
-    a player's and a group invite's (see "The mark and the link cards").
+    a player's, a group invite's and a 1v1's (see "The mark and the link cards").
 - `shared/fixtures/problems.json`: the generator contract between the two apps (see below).
 - `.github/workflows/deploy.yml`, `docker-compose.yml`, `scripts/{deploy,rollback,backup}.sh`:
   the deploy pipeline. The three scripts run on the server, from `/opt/zetamaxx`.
@@ -68,7 +68,7 @@ generator deliberately: `cd api && uv run python -m app.game.fixture`.
   30 minutes after the game started. Every game a guest finishes in that time is claimed, not
   only the last: the browser keeps the list (`zetamaxx.pendingClaim`, `web/lib/pending.ts`) and
   claims them in the order played, with one toast for the lot.
-- No network calls during play.
+- No network calls during play (a 1v1 is the one exception; see "1v1 challenges").
 
 **Ranked and custom games:**
 - A game is ranked exactly when its settings equal `STANDARD` (the server decides, `games.is_ranked`);
@@ -291,6 +291,34 @@ holds its invite link, who is shown a preview (below).
   like it (`charts/ChartMembers.tsx`; a hand-made list, like the friends search), and taken off
   with the cross on their chip under the chart. Colour there always means a member.
 
+**1v1 challenges** (`api/app/routers/challenges.py`; `components/views/NewChallengeView.tsx`,
+`ChallengeView.tsx`, `components/ChallengeMatch.tsx`, `Versus.tsx`; `web/lib/challenge.ts`,
+`useChallenge.ts`): two players, the same seed, settings and seconds; whoever solves more wins.
+- **The link is the only way in.** `/challenge` (signed in only) sets the duration, operations
+  and ranges and makes the link, `/challenge/{code}`; it is reached from "1v1" in the header and
+  from "Challenge to a 1v1" in a friend's or group member's three-dot menu. Those menus do not
+  fill in the opponent, and nobody is notified: the host sends the link themselves. The first
+  to accept, signed in or not, has the seat; then the host starts the game.
+- The lobby, the game and the result are all `/challenge/{code}`, so a reload at any point comes
+  back to the same place, and mid-game to the same problem. The clock never stops for it.
+- **Nothing is saved**: no `games` row, history, record or streak. A row in `challenges` lasts a
+  day (`expires_at`) and is deleted when a later challenge is made. Because nothing comes of
+  them, the scores are the browsers' own counts, unlike every other game's.
+- While the page is open each browser posts to `/sync` once a second: its score goes up, the
+  opponent's comes down. Plain requests on purpose, not a WebSocket, so nothing between the
+  browser and the API needs setting up for it. The game itself never waits for one.
+- The start is sent as milliseconds from now (`starts_in_ms`), never as a time of day, because
+  the two browsers' clocks need not agree; `startMoment` takes off half the round trip.
+- The result is final when both last scores are in, or 5 seconds after the end without one.
+- A player without an account is known by the token they got on accepting
+  (`zetamaxx.challengeToken` in `localStorage`); anyone signed in by their account.
+- The screen is the ordinary game's, with the opponent's name and score beside the clock and a
+  mark before them: a green triangle up (ahead), a yellow dot (within one problem), a red
+  triangle down (behind), in `--ahead`, `--even` and `--danger`. Hiding the score hides both
+  scores and leaves the mark. No restart, and classic mode does not apply.
+- `zetamaxx.challenge` keeps the last challenge's settings for the next one, apart from the
+  player's own game settings.
+
 **Admin dashboard** (`/admin`, `components/views/AdminView.tsx`; `api/app/routers/admin.py`): for
 one player only, the one whose username is `ADMIN_USERNAME` in `.env` (case ignored; unset means
 nobody). There is no role in the database and no way to grant one. `require_admin`
@@ -511,24 +539,26 @@ accent, on no tile. The drawing is written out in four places that must agree:
 `components/Logo.tsx`, `app/icon.svg`, `scripts/brand.mjs` and `lib/og.tsx`.
 - The favicon alone (`app/icon.svg`, `app/favicon.ico`) has a white disc behind the mark, out
   to the icon's edges, so that it shows on a dark or unselected browser tab.
-- A link card is the picture a chat shows for a link to the site. There are three, all 1200×630
+- A link card is the picture a chat shows for a link to the site. There are four, all 1200×630
   on the page's grey, in the app's font.
 - **The site's** (`app/opengraph-image.png`, every page that has none of its own): the mark, the
   name, one line on what the site is and a problem half answered. `scripts/brand.mjs`
   (`node scripts/brand.mjs` in `web/`; Playwright's WebKit and the network, for the font) draws
   it, with `app/apple-icon.png` and `app/favicon.ico`; run it again after changing the mark,
   the accent or the card's words, and commit what it writes.
-- **A player's** (`app/u/[username]/opengraph-image.tsx`, for every page of a profile) and **a
-  group invite's** (`app/join/[code]/opengraph-image.tsx`) are drawn on each request by
+- **A player's** (`app/u/[username]/opengraph-image.tsx`, for every page of a profile), **a
+  group invite's** (`app/join/[code]/opengraph-image.tsx`) and **a 1v1's**
+  (`app/challenge/[code]/opengraph-image.tsx`) are drawn on each request by
   `ImageResponse` (`lib/og.tsx`, the layout they share): the site's mark and name over the
   subject on the left, and on the right the figures, a line to each with a small picture in the
   accent before its label and a rule between the lines. They lie on the page itself, in no box. A player's has
   their picture (the initials when it cannot be fetched in time), username, games played, the
   scores of their last ranked games as a line, and their record, recent average and streak. An
   invite's has the group's letter, name, size, streak and record: no member, and nobody as the
-  sender, since the link does not say who sent it. An address that names nobody gets the site's
+  sender, since the link does not say who sent it. A 1v1's has the host's picture and username, the length
+  and the operations. An address that names nobody gets the site's
   mark and name alone.
-- Those two ask the API as a signed-out visitor would (so never a full name), from the web
+- Those three ask the API as a signed-out visitor would (so never a full name), from the web
   server: `API_URL` must be set where the server runs, not only at build (`web/Dockerfile`).
   They are kept for ten minutes (`Cache-Control`), since the figures change.
   A player's picture is fetched by the server too: only from an `https` address, within 2.5
@@ -542,7 +572,7 @@ accent, on no tile. The drawing is written out in four places that must agree:
   that sets them spreads `SITE_CARD` (`lib/site.ts`) in, because its `openGraph` replaces the
   root layout's whole. A profile's comes from `generateMetadata` in its layout, which reads the
   username.
-- A route whose metadata depends on its address (both of those) renders `<RequestTime />`
+- A route whose metadata depends on its address (all of those) renders `<RequestTime />`
   (`components/RequestTime.tsx`), which draws nothing: without it Next reports "URL data in
   `generateMetadata()`" in development. `metadataBase` in `app/layout.tsx` is the site's public
   address, which a card's address is built from (in development Next uses localhost instead).
@@ -564,6 +594,6 @@ over a 14px line: the length, the kind of game, and a "change settings" link.
 - There are no feature flags: friends, groups and custom games are always on. Do not add a
   switch for a feature; build it or leave it out.
 - Ask before adding a feature. Prefer simple, readable code; no state library beyond TanStack Query.
-- Left out on purpose: real-time races, a daily challenge, a weak-spot drill mode, a global
+- Left out on purpose: public matchmaking for 1v1s, a daily challenge, a weak-spot drill mode, a global
   leaderboard, Clerk webhooks, native mobile apps.
 - The schema has `owner` and `admin` group roles, but nothing reads them: group members are equal.

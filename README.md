@@ -21,6 +21,10 @@ create one, send its invite link, and compare records, weekly bests and games pl
 a group streak (a game by anyone, every day) and a chart of how its members' records have grown. Everyone in a group
 can invite and remove people.
 
+"1v1" in the header starts a head-to-head game: choose the settings, send the link, and whoever opens
+it (no account needed) gets the same problems at the same time. 1v1 games are not saved to the match
+history.
+
 The terms of service and the privacy policy (`/terms`, `/privacy`) are markdown files in
 `web/content/`. If you run your own copy, edit them: they name this repository as the contact.
 
