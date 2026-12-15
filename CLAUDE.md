@@ -310,6 +310,10 @@ holds its invite link, who is shown a preview (below).
 - The start is sent as milliseconds from now (`starts_in_ms`), never as a time of day, because
   the two browsers' clocks need not agree; `startMoment` takes off half the round trip.
 - The result is final when both last scores are in, or 5 seconds after the end without one.
+- **Rematch**: on the result either player asks, and the game starts (countdown included, no host
+  needed) once both have: the same row, link, opponent and settings, a new seed and `round + 1`.
+  Each score carries its round, so a late one cannot count in the next game, and everything the
+  page keeps about a game goes by round too. Someone who asked and then left is asked again.
 - A player without an account is known by the token they got on accepting
   (`zetamaxx.challengeToken` in `localStorage`); anyone signed in by their account.
 - The screen is the ordinary game's, with the opponent's name and score beside the clock and a

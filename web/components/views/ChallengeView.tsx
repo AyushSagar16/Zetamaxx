@@ -39,7 +39,7 @@ export function ChallengeSkeleton() {
 }
 
 /** A player's own game as their page counted it, once its clock has run out. */
-type Played = { score: number; problems: SolvedProblem[] };
+type Played = { round: number; score: number; problems: SolvedProblem[] };
 
 /** A challenge that cannot be played: why not, and somewhere to go. */
 function Notice({ title, children }: { title: string; children: ReactNode }) {
@@ -141,7 +141,9 @@ function Lobby({ challenge, act, refresh }: { challenge: Challenge; act: (action
   );
 }
 
-function ChallengeResult({ challenge, played }: { challenge: Challenge; played: Played | null }) {
+/** How it ended, and the way to another: a rematch starts as soon as both have asked for one. */
+function ChallengeResult({ challenge, played, act }: { challenge: Challenge; played: Played | null; act: (action: "rematch") => Promise<void> }) {
+  const rematch = useMutation({ mutationFn: () => act("rematch") });
   const { isSignedIn } = useMe();
   const { me, opponent } = sides(challenge);
   const name = playerName(opponent!);
@@ -165,11 +167,22 @@ function ChallengeResult({ challenge, played }: { challenge: Challenge; played: 
         <Versus me={me} opponent={opponent} scores={{ mine, theirs }} className="mx-auto mb-4 mt-8 max-w-sm" />
         <ResultsDetails
           problems={played?.problems ?? []}
-          status={<span>1v1 games aren&apos;t saved to your match history.</span>}
+          status={
+            rematch.isError ? <span className="text-danger">{errorMessage(rematch.error)}</span>
+            : final && !opponent!.here ? <span>{name} has left the page</span>
+            : me!.rematch ? <span>Waiting for {name} to accept the rematch…</span>
+            : opponent!.rematch ? <span className="font-medium text-text">{name} wants a rematch</span>
+            : <span>1v1 games aren&apos;t saved to your match history.</span>
+          }
           actions={
-            <Link href={isSignedIn ? "/challenge" : "/"} className={buttonVariants({ variant: "primary" })}>
-              {isSignedIn ? "New challenge" : "Play a game"}
-            </Link>
+            <>
+              <Button variant="primary" disabled={!final || me!.rematch || rematch.isPending} onClick={() => rematch.mutate()} data-testid="rematch">
+                {me!.rematch ? "Rematch requested" : opponent!.rematch ? "Accept rematch" : "Rematch"}
+              </Button>
+              <Link href={isSignedIn ? "/challenge" : "/"} className={buttonVariants({ variant: "secondary" })}>
+                {isSignedIn ? "New challenge" : "Play a game"}
+              </Link>
+            </>
           }
         />
       </section>
@@ -180,7 +193,7 @@ function ChallengeResult({ challenge, played }: { challenge: Challenge; played: 
 function ChallengePage({ code }: { code: string }) {
   const { challenge, error, startAt, report, act, refresh } = useChallenge(code);
   // This player's own game, once its clock has run out here.
-  const [played, setPlayed] = useState<Played | null>(null);
+  const [last, setLast] = useState<Played | null>(null);
 
   // The host is likely in another tab, sending the link: the tab's title tells them.
   const accepted = challenge?.phase === "ready" && challenge.role === "host";
@@ -193,12 +206,14 @@ function ChallengePage({ code }: { code: string }) {
     };
   }, [accepted]);
 
-  if (error instanceof ApiError && error.status === 404) {
+  // A result stays up after its challenge has expired.
+  if (error instanceof ApiError && error.status === 404 && challenge?.phase !== "finished") {
     return <Notice title="This challenge link doesn't work">It may have expired (a challenge lasts a day), or the link may be incomplete.</Notice>;
   }
   if (!challenge) return error ? <Notice title="Couldn't load this challenge">{errorMessage(error)}</Notice> : <ChallengeSkeleton />;
 
-  const { phase, role, seed } = challenge;
+  const { phase, role, seed, round } = challenge;
+  const played = last?.round === round ? last : null; // not a game before the rematch
   if (role === null && phase !== "open") {
     return <Notice title="This challenge is taken">Two players are already in it. Ask for a new link to play.</Notice>;
   }
@@ -207,20 +222,21 @@ function ChallengePage({ code }: { code: string }) {
     const { me, opponent } = sides(challenge);
     return (
       <ChallengeMatch
+        key={round}
         seed={seed}
         settings={challenge.settings}
         startAt={startAt}
         savedScore={me!.score}
         opponent={opponent!}
-        onScore={report}
+        onScore={(score) => report(round, score)}
         onFinish={(score, problems) => {
-          setPlayed({ score, problems });
-          report(score, true);
+          setLast({ round, score, problems });
+          report(round, score, true);
         }}
       />
     );
   }
-  return <ChallengeResult challenge={challenge} played={played} />;
+  return <ChallengeResult challenge={challenge} played={played} act={act} />;
 }
 
 /** What a challenge's link opens, for both players and from start to finish: the lobby, the game

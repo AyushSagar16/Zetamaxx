@@ -22,7 +22,7 @@ a group streak (a game by anyone, every day) and a chart of how its members' rec
 can invite and remove people.
 
 "1v1" in the header starts a head-to-head game: choose the settings, send the link, and whoever opens
-it (no account needed) gets the same problems at the same time. 1v1 games are not saved to the match
+it (no account needed) gets the same problems at the same time. Afterwards the two can rematch. 1v1 games are not saved to the match
 history.
 
 The terms of service and the privacy policy (`/terms`, `/privacy`) are markdown files in

@@ -19,9 +19,10 @@ export function useChallenge(code: string) {
   const [error, setError] = useState<unknown>(null);
   // When the game starts, on this page's clock. Taken from the quickest answer so far: the less
   // time an answer spent on the way, the less there is to guess about when it was written.
-  const [startAt, setStartAt] = useState<number | null>(null);
-  const bestTrip = useRef(Infinity);
-  const mine = useRef({ score: 0, done: false });
+  // A rematch has a start of its own, so this goes with its round.
+  const [start, setStart] = useState<{ round: number; moment: number } | null>(null);
+  const best = useRef({ round: 0, trip: Infinity });
+  const mine = useRef({ round: 1, score: 0, done: false });
   const syncNow = useRef(() => {});
   // When accepting or starting last went through. A sync sent before that tells of the time before it.
   const actedAt = useRef(0);
@@ -31,18 +32,23 @@ export function useChallenge(code: string) {
     const receivedAt = performance.now();
     setError(null);
     setChallenge(next);
-    if (next.role === null || next.starts_in_ms === null || receivedAt - sentAt >= bestTrip.current) return;
+    const { round } = next;
+    const trip = receivedAt - sentAt;
+    if (next.role === null || next.starts_in_ms === null || (best.current.round === round && trip >= best.current.trip)) return;
     const moment = startMoment(next.starts_in_ms, sentAt, receivedAt);
     // Once the clock is running it is left alone, so no second is ever shown twice.
-    setStartAt((known) => (known !== null && known <= receivedAt ? known : moment));
-    bestTrip.current = receivedAt - sentAt;
+    setStart((known) => (known?.round === round && known.moment <= receivedAt ? known : { round, moment }));
+    best.current = { round, trip };
   }, []);
 
-  /** Takes the free seat, or starts the game. */
+  /** Takes the free seat, starts the game, or asks for a rematch. */
   const act = useCallback(
-    async (action: "accept" | "start") => {
+    async (action: "accept" | "start" | "rematch") => {
       const sentAt = performance.now();
-      const next = await api<Challenge & { token?: string }>(`/challenges/${encodeURIComponent(code)}/${action}`, { method: "POST" });
+      const next = await api<Challenge & { token?: string }>(`/challenges/${encodeURIComponent(code)}/${action}`, {
+        method: "POST",
+        body: { token: readToken(code) },
+      });
       if (next.token) saveToken(code, next.token);
       receive(next, sentAt);
       actedAt.current = performance.now();
@@ -65,6 +71,7 @@ export function useChallenge(code: string) {
       }
       clearTimeout(timer);
       busy = true;
+      // After the game too: the opponent may ask for a rematch.
       let wait: number | null = PLAYER_EVERY;
       try {
         const sentAt = performance.now();
@@ -75,7 +82,6 @@ export function useChallenge(code: string) {
         if (stopped) return;
         if (sentAt >= actedAt.current) receive(next, sentAt);
         if (next.role === null) wait = VISITOR_EVERY;
-        if (next.phase === "finished") wait = null; // the scores are final
       } catch (failure) {
         if (stopped) return;
         setError(failure);
@@ -106,12 +112,13 @@ export function useChallenge(code: string) {
   }, [code, isLoaded, isSignedIn, receive]);
 
   /** This player's score so far. It goes with the next call; the last one goes at once. */
-  const report = useCallback((score: number, done = false) => {
-    mine.current = { score, done };
+  const report = useCallback((round: number, score: number, done = false) => {
+    mine.current = { round, score, done };
     if (done) syncNow.current();
   }, []);
 
   const refresh = useCallback(() => syncNow.current(), []);
 
+  const startAt = start && start.round === challenge?.round ? start.moment : null;
   return { challenge, error, startAt, report, act, refresh };
 }

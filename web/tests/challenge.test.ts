@@ -11,12 +11,13 @@ describe("standing", () => {
 });
 
 describe("sides", () => {
-  const host = { user: { username: "ada", display_name: "Ada L", avatar_url: null }, score: 3, here: true };
-  const guest = { user: null, score: 5, here: true };
+  const host = { user: { username: "ada", display_name: "Ada L", avatar_url: null }, score: 3, here: true, rematch: false };
+  const guest = { user: null, score: 5, here: true, rematch: false };
   const challenge = (role: Challenge["role"], other: Challenge["guest"] = guest): Challenge => ({
     code: "abc",
     settings: STANDARD,
     phase: "playing",
+    round: 1,
     role,
     host,
     guest: other,

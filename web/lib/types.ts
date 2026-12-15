@@ -142,16 +142,18 @@ export type FriendRequest = { user: UserBrief; requested_at: string };
 export type Friends = { me: FriendEntry; friends: FriendEntry[]; incoming: FriendRequest[]; outgoing: FriendRequest[] };
 
 /** One side of a 1v1. `user` is null for someone playing without an account; `here` is whether
- *  their page is open now. */
-export type ChallengePlayer = { user: UserBrief | null; score: number; here: boolean };
+ *  their page is open now, and `rematch` whether they have asked to play again. */
+export type ChallengePlayer = { user: UserBrief | null; score: number; here: boolean; rematch: boolean };
 /** A 1v1 as the one asking sees it. `phase`: "open" until someone accepts, "ready" until the host
  *  starts it, "playing" from the countdown until both last scores are in, then "finished".
+ *  `round` is 1, and one more with each rematch.
  *  `role` is null for anyone who is not one of the two. `starts_in_ms` is counted from the
  *  moment of the answer, and negative once the game is under way. */
 export type Challenge = {
   code: string;
   settings: GameSettings;
   phase: "open" | "ready" | "playing" | "finished";
+  round: number;
   role: "host" | "guest" | null;
   host: ChallengePlayer;
   guest: ChallengePlayer | null;
