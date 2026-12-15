@@ -324,7 +324,7 @@ holds its invite link, who is shown a preview (below).
   page keeps about a game goes by round too. Someone who asked and then left is asked again.
 - A player without an account is known by the token they got on accepting
   (`zetamaxx.challengeToken` in `localStorage`); anyone signed in by their account.
-- The screen is the ordinary game's, with the opponent's name and score beside the clock and a
+- The screen is the ordinary game's, with the opponent's name and score beside the player's own and a
   mark before them: a green triangle up (ahead), a yellow dot (within one problem), a red
   triangle down (behind), in `--ahead`, `--even` and `--danger`. Hiding the score hides both
   scores and leaves the mark. No restart, and classic mode does not apply.

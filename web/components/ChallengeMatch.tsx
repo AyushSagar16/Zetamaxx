@@ -45,7 +45,7 @@ type Props = {
 };
 
 /** A 1v1 while it is played, from the countdown to the last second. The screen is the ordinary
- *  game's (components/Game.tsx) with the opponent's score beside the clock. It cannot be restarted,
+ *  game's (components/Game.tsx) with the opponent's score beside the player's own. It cannot be restarted,
  *  and the clock does not stop for a page that is left or reloaded: coming back carries on. */
 export function ChallengeMatch({ seed, settings: latest, startAt, savedScore, opponent, onScore, onFinish }: Props) {
   // Every answer from the server brings an equal copy; the first is kept, so nothing starts over.
@@ -131,7 +131,8 @@ export function ChallengeMatch({ seed, settings: latest, startAt, savedScore, op
   return (
     <main className="relative mx-auto flex w-full max-w-content flex-1 flex-col px-4">
       <div ref={barRef} className="nums flex justify-between gap-4 pt-4 text-sm text-muted">
-        <span className="flex shrink-0 gap-2">
+        {/* On one line: where there is no room, it is the opponent's name that is cut short. */}
+        <span className="flex min-w-0 gap-2 whitespace-nowrap">
           <span data-testid="mode">1v1</span>
           <span aria-hidden="true">·</span>
           <HideToggle name="scores" hidden={hideScore} onToggle={() => toggled(saveHideScore, !hideScore)}>
@@ -139,20 +140,19 @@ export function ChallengeMatch({ seed, settings: latest, startAt, savedScore, op
               {hideScore ? "Hidden" : `Score ${view.score}`}
             </span>
           </HideToggle>
-        </span>
-        <span className="flex min-w-0 gap-4">
-          {/* The opponent. Hiding the score hides theirs as well; the mark stays. */}
+          <span aria-hidden="true">·</span>
+          {/* The opponent, beside the player's own score. Hiding the score hides theirs as well; the mark stays. */}
           <span className="flex min-w-0 items-center gap-1.5" data-testid="opponent">
             <StandingMark mine={view.score} theirs={opponent.score} />
             <span className="max-w-40 truncate">{playerName(opponent)}</span>
             {!hideScore && <span className="min-w-[2ch]">{opponent.score}</span>}
           </span>
-          <HideToggle name="timer" hidden={hideTimer} onToggle={() => toggled(saveHideTimer, !hideTimer)} end>
-            <span aria-label={hideTimer ? undefined : "Seconds left"} data-testid="timer">
-              {hideTimer ? "Hidden" : clock.seconds}
-            </span>
-          </HideToggle>
         </span>
+        <HideToggle name="timer" hidden={hideTimer} onToggle={() => toggled(saveHideTimer, !hideTimer)} end>
+          <span aria-label={hideTimer ? undefined : "Seconds left"} data-testid="timer">
+            {hideTimer ? "Hidden" : clock.seconds}
+          </span>
+        </HideToggle>
       </div>
 
       {/* The problem's line sits where the ordinary game has it. */}
