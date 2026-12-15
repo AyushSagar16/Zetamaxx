@@ -53,6 +53,40 @@ export type Stats = {
   last_played: string | null;
 };
 
+/** One score on the profile's "Score range" chart. `games` of the recent games ended on it and
+ *  count towards the curve; `excluded` more were set aside as unusual. Each has its share of
+ *  the games that count (weighted: a recent game counts for more). `exact` and `at_least` are
+ *  the curve's chances of that score and of that score or more, from 0 to 1. */
+export type ScoreRangeRow = {
+  score: number;
+  games: number;
+  share: number;
+  excluded: number;
+  excluded_share: number;
+  exact: number;
+  at_least: number;
+};
+/** The curve fitted to a player's last `games` ranked games (`window` at most): its centre and
+ *  spread, the scores one spread either side (`low`, `high`), and a row for every score on
+ *  the chart's axis. `record_chance` is the chance of a score above the record. */
+export type FittedScoreRange = {
+  window: number;
+  needed: number;
+  games: number;
+  excluded: number;
+  record: number;
+  centre: number;
+  spread: number;
+  low: number;
+  high: number;
+  record_chance: number;
+  scores: ScoreRangeRow[];
+};
+/** Under `needed` ranked games there is no curve yet. */
+export type ScoreRange =
+  | FittedScoreRange
+  | { window: number; needed: number; games: number; record: number | null; centre: null; scores: [] };
+
 /** Ranges of a group's chart. */
 export type RangeKey = "30d" | "90d";
 

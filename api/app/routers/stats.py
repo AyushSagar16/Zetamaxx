@@ -10,7 +10,7 @@ from app.db import get_session
 from app.errors import not_found
 from app.models import User, utcnow
 from app.schemas.user import UserBrief
-from app.services import stats
+from app.services import score_range, stats
 from app.services.localtime import today_in
 from app.services.visibility import sees_names
 
@@ -74,6 +74,18 @@ async def user_series(
         "per": "game" if range == "games" else "day",
         "points": points,
     }
+
+
+@router.get("/{username}/score-range")
+async def user_score_range(
+    username: str,
+    session: AsyncSession = Depends(get_session),
+):
+    """The profile's "Score range" card: a bell curve fitted to the last ranked games."""
+    target = await get_target(session, username)
+    filters = stats.ranked_games(target.id)
+    scores = await stats.recent_scores(session, filters, score_range.WINDOW)
+    return score_range.score_range(scores, await stats.personal_best(session, filters))
 
 
 @router.get("/{username}/activity")

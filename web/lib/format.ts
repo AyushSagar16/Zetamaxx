@@ -51,6 +51,14 @@ export function formatScore(value: number | null | undefined, digits = 0): strin
   return value == null ? "–" : value.toFixed(digits);
 }
 
+/** A chance from 0 to 1 as a whole percentage. The ends are never "0%" or "100%": a curve
+ *  rules nothing out. */
+export function formatChance(chance: number): string {
+  if (chance < 0.005) return "<1%";
+  if (chance > 0.995) return ">99%";
+  return `${Math.round(chance * 100)}%`;
+}
+
 export function signed(value: number, digits = 1): string {
   const text = Math.abs(value).toFixed(digits);
   return value > 0 ? `+${text}` : value < 0 ? `−${text}` : text;

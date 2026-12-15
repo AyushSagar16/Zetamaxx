@@ -51,6 +51,17 @@ export function ProfileHeaderSkeleton() {
   );
 }
 
+/** Placeholder for what the "Score range" card holds: the three figures, the chart, the legend. */
+export function ScoreRangeSkeleton() {
+  return (
+    <div aria-hidden="true">
+      <Skeleton className="mb-3 h-11 w-72 max-w-full" />
+      <Skeleton className="h-48" />
+      <Skeleton className="mt-2 h-4 w-48" />
+    </div>
+  );
+}
+
 /** Placeholder for the profile's overview page, laid out like the page itself. */
 export function ProfileOverviewSkeleton() {
   return (
@@ -75,6 +86,9 @@ export function ProfileOverviewSkeleton() {
         }
       >
         <Skeleton className="h-64" />
+      </TitledCard>
+      <TitledCard title="Score range">
+        <ScoreRangeSkeleton />
       </TitledCard>
       <TitledCard title="Activity">
         <Skeleton className="h-39" />

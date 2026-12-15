@@ -57,6 +57,12 @@ async def recent_average(session: AsyncSession, filters: list, before: datetime 
     return None if value is None else round(float(value), 2)
 
 
+async def recent_scores(session: AsyncSession, filters: list, limit: int) -> list[int]:
+    """The scores of the last `limit` games, newest first."""
+    query = select(Game.score).where(*filters).order_by(Game.finished_at.desc(), Game.id.desc()).limit(limit)
+    return list((await session.execute(query)).scalars())
+
+
 async def improvement(session: AsyncSession, filters: list, now: datetime) -> float | None:
     """Recent average now minus the recent average as it stood 30 days ago."""
     current = await recent_average(session, filters)

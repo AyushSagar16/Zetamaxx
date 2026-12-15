@@ -4,7 +4,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from app.services import stats
+from app.services import score_range, stats
 from tests.conftest import auth
 from tests.helpers import add_game, utc
 
@@ -283,3 +283,96 @@ async def test_everyone_sees_a_profile_and_guests_do_not_get_the_full_name(clien
         for path in ("series", "activity"):
             assert (await client.get(f"/api/users/alice/{path}", headers=headers)).status_code == 200
     assert (await client.get("/api/users/nobody/stats")).status_code == 404
+
+
+async def get_score_range(client, user):
+    r = await client.get(f"/api/users/{user.username}/score-range")
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+async def test_score_range_needs_ten_ranked_games(client, make_user, clock):
+    alice = await make_user("alice")
+    for i in range(9):
+        await add_game(alice, 40 + i, utc(2026, 6, 1, 15) + timedelta(hours=i))
+    await add_game(alice, 99, utc(2026, 6, 2, 15), settings=CUSTOM)  # a custom game is not one of them
+
+    body = await get_score_range(client, alice)
+    assert (body["games"], body["needed"], body["record"]) == (9, 10, 48)
+    assert body["centre"] is None and body["record_chance"] is None and body["scores"] == []
+
+    await add_game(alice, 44, utc(2026, 6, 3, 15))
+    body = await get_score_range(client, alice)
+    assert body["games"] == 10 and body["centre"] is not None
+
+
+async def test_score_range_uses_the_last_40_ranked_games(client, make_user, clock):
+    alice = await make_user("alice")
+    # Five old games around 20, then forty around 45: the old ones are out of the window.
+    scores = [20] * 5 + [44, 45, 46, 45] * 10
+    for i, score in enumerate(scores):
+        await add_game(alice, score, utc(2026, 5, 1, 15) + timedelta(hours=i))
+
+    body = await get_score_range(client, alice)
+    assert (body["games"], body["window"], body["excluded"]) == (40, 40, 0)
+    assert 44.5 < body["centre"] < 45.5
+    assert (body["low"], body["high"]) == (44, 46)
+    assert sum(row["games"] for row in body["scores"]) == 40
+    # The axis reaches the record even when the curve does not.
+    assert body["record"] == 46 and body["scores"][-1]["score"] >= 46
+
+
+def test_score_range_weighs_recent_games_more():
+    # Newest first: twenty games of 50, then twenty of 40. The plain mean is 45.
+    body = score_range.score_range([50] * 20 + [40] * 20, 50)
+    assert 45.5 < body["centre"] < 47
+    # Twenty games back counts half: the shares of the two bars are two to one.
+    by_score = {row["score"]: row for row in body["scores"]}
+    assert by_score[50]["share"] == pytest.approx(2 * by_score[40]["share"], abs=0.001)
+    assert by_score[50]["share"] + by_score[40]["share"] == pytest.approx(1, abs=0.001)
+
+
+def test_score_range_sets_unusual_games_aside_on_both_sides():
+    steady = [44, 45, 46, 45, 47, 43, 45, 46, 44, 45] * 3
+    plain = score_range.score_range(steady, 47)
+    # One game walked away from and one far above the rest.
+    body = score_range.score_range([5, *steady[:14], 70, *steady[14:]], 70)
+
+    assert plain["excluded"] == 0 and body["excluded"] == 2
+    assert body["centre"] == pytest.approx(plain["centre"], abs=0.3)
+    assert body["spread"] == pytest.approx(plain["spread"], abs=0.3)
+    by_score = {row["score"]: row for row in body["scores"]}
+    assert (by_score[5]["excluded"], by_score[5]["games"]) == (1, 0)
+    assert (by_score[70]["excluded"], by_score[70]["games"]) == (1, 0)
+    assert by_score[5]["excluded_share"] > 0 and by_score[5]["share"] == 0
+    # They stay on the axis, and the record so far out is next to impossible to beat.
+    assert body["scores"][0]["score"] == 5 and body["scores"][-1]["score"] == 70
+    assert body["record_chance"] == 0
+
+
+def test_score_range_keeps_every_game_of_an_erratic_player():
+    body = score_range.score_range([30, 50, 35, 48, 31, 44, 52, 38, 41, 29, 47, 33], 52)
+    assert body["excluded"] == 0 and body["spread"] > 6
+
+
+def test_score_range_does_not_set_aside_a_steady_players_good_game():
+    # The median distance is 0 here; without its floor, 46 would be an outlier.
+    body = score_range.score_range([46] + [40] * 14, 46)
+    assert body["excluded"] == 0
+
+
+def test_score_range_chances_add_up():
+    body = score_range.score_range([44, 45, 46, 45, 47, 43, 45, 46, 44, 45, 48, 42], 48)
+    rows = body["scores"]
+    assert sum(row["exact"] for row in rows) == pytest.approx(1, abs=0.002)
+    assert rows[0]["at_least"] == pytest.approx(1, abs=0.001)
+    middle = next(row for row in rows if row["score"] == 45)
+    assert middle["at_least"] == pytest.approx(sum(row["exact"] for row in rows if row["score"] >= 45), abs=0.002)
+    assert all(a["at_least"] >= b["at_least"] for a, b in zip(rows, rows[1:], strict=False))
+    assert 0 < body["record_chance"] < 0.25
+
+
+def test_score_range_of_identical_scores_still_has_a_width():
+    body = score_range.score_range([40] * 12, 40)
+    assert (body["centre"], body["spread"]) == (40, 1)
+    assert (body["low"], body["high"]) == (39, 41)

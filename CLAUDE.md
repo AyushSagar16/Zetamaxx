@@ -78,8 +78,8 @@ generator deliberately: `cd api && uv run python -m app.game.fixture`.
   `parseSettings` into exactly the server's shape, because the server refuses unknown keys.
 - Settings hold ranges for addition and multiplication only. Subtraction and division are those
   problems in reverse and reuse their ranges.
-- Profile: the record, ranked game count, recent average, improvement and progress chart are ranked
-  only. The streak, last played, activity heatmap and match history count every game. Sorting the
+- Profile: the record, ranked game count, recent average, improvement, progress chart and score
+  range are ranked only. The streak, last played, activity heatmap and match history count every game. Sorting the
   history by score lists ranked games only. Custom games have no record: `is_pb` is always false
   for them, and the share text gives only the score and says it was a custom game.
 - On a result, a custom game is labelled just "Custom"; its length and ranges are in a tooltip
@@ -152,6 +152,23 @@ so nothing fetched for one player is shown to the next.
 **Who can see what** (`api/app/services/visibility.py`): everyone, signed in or not, sees every
 player's stats and games. A player's full name is shown to signed-in viewers only; a guest gets the
 username (`UserBrief.of(user, named=False)`).
+
+**Score range** (the overview's card between "Ranked progress" and "Activity";
+`api/app/services/score_range.py`, `charts/ScoreRangeChart.tsx`): a bell curve of where the
+player's next ranked score is likely to land, fitted to their last 40 ranked games at most and
+shown from 10. All of the arithmetic is the API's (`GET /api/users/{username}/score-range`); the
+browser only draws the curve from its centre and spread.
+- A recent game counts for more: a game's weight halves every 20 games back.
+- A game far from the rest, low or high, is set aside before the fit (more than three spreads
+  from the median, and never one within about 9 points), so a game walked away from does not
+  double the curve's width. It stays on the chart as a grey bar, counted in a line under it
+  that says only "unusual": the card is public and does not guess why.
+- Across is the score; up is the chance of exactly that score, on the scale of the bars (each
+  score's share of the games that count). That axis has no numbers on purpose: a 13% peak reads
+  as "I rarely get my usual score". The chance of a score or more is in the tooltip.
+- Whole numbers only, in the figures over the chart too ("Most games" is one spread either
+  side of the centre): the curve is not as exact as a decimal would claim. Its centre is not
+  the "Recent average" tile's number, which is the plain mean of the last 10.
 
 **Match history** (`/u/{username}/games`, `components/GameHistory.tsx`): every game, twenty to a
 numbered page (`GET /api/games` takes `page` and answers with `total`, `page`, `pages`; a page past

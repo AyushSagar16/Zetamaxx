@@ -6,19 +6,25 @@ import Link from "next/link";
 import { useState } from "react";
 import { Heatmap } from "@/components/charts/Heatmap";
 import { PROGRESS_RANGES, ProgressLegend } from "@/components/charts/ProgressChart";
+import { ScoreRangeLegend } from "@/components/charts/ScoreRangeChart";
 import { useProfile } from "@/components/ProfileLayout";
-import { ProfileOverviewSkeleton, Skeleton } from "@/components/Skeleton";
+import { ProfileOverviewSkeleton, ScoreRangeSkeleton, Skeleton } from "@/components/Skeleton";
 import { TitledCard, EmptyState, ErrorNote } from "@/components/layout";
 import { Card } from "@/components/ui/card";
 import { Segmented } from "@/components/Segmented";
 import { api, errorMessage } from "@/lib/api";
-import { formatScore, signed } from "@/lib/format";
-import type { Activity, ProgressRange, Series } from "@/lib/types";
+import { formatChance, formatScore, signed } from "@/lib/format";
+import type { Activity, ProgressRange, ScoreRange, Series } from "@/lib/types";
 
 // Chart code loads after the page shell, so the profile header appears immediately.
 const ProgressChart = dynamic(() => import("@/components/charts/ProgressChart").then((m) => m.ProgressChart), {
   ssr: false,
   loading: () => <div className="h-64" />,
+});
+
+const ScoreRangeChart = dynamic(() => import("@/components/charts/ScoreRangeChart").then((m) => m.ScoreRangeChart), {
+  ssr: false,
+  loading: () => <div className="h-48" />,
 });
 
 function Tile({ label, value, note }: { label: string; value: string; note?: string }) {
@@ -31,8 +37,69 @@ function Tile({ label, value, note }: { label: string; value: string; note?: str
   );
 }
 
-/** Progress is for ranked games; activity counts custom games as well. */
-function Charts({ username }: { username: string }) {
+function Figure({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt className="text-xs text-muted">{label}</dt>
+      <dd className="nums text-lg font-medium">{value}</dd>
+    </div>
+  );
+}
+
+// Under this many ranked games the API has no curve to give (MIN_GAMES in
+// api/app/services/score_range.py, which decides). Here it only sizes the card while it loads.
+const SCORE_RANGE_GAMES = 10;
+
+/** What the score range's card says on a player's own profile before there is a curve. */
+function toGo(games: number): string {
+  return `Play ${games} more ranked ${games === 1 ? "game" : "games"} to see your score range.`;
+}
+
+/** Where the player's next ranked score is likely to land, from their last ranked games.
+ *  Whole numbers only: the curve is not as exact as a decimal would claim. */
+function ScoreRangeCard({ username, isSelf, ranked }: { username: string; isSelf: boolean; ranked: number }) {
+  const range = useQuery({
+    queryKey: ["score-range", username],
+    queryFn: () => api<ScoreRange>(`/users/${username}/score-range`),
+  });
+  const data = range.data;
+  const fitted = data && data.centre !== null ? data : null;
+
+  return (
+    <TitledCard
+      title="Score range"
+      aside={fitted && <span className="nums text-xs text-muted">Last {fitted.games} ranked games</span>}
+    >
+      {range.isPending ? (
+        // As tall as what is coming, so the card under it does not jump: a line of words, or the chart.
+        ranked < SCORE_RANGE_GAMES ? (
+          <EmptyState>&nbsp;</EmptyState>
+        ) : (
+          <ScoreRangeSkeleton />
+        )
+      ) : range.isError ? (
+        <ErrorNote>{errorMessage(range.error)}</ErrorNote>
+      ) : fitted ? (
+        <>
+          <dl className="mb-3 flex flex-wrap gap-x-8 gap-y-2">
+            <Figure label="Most games" value={`${fitted.low}–${fitted.high}`} />
+            <Figure label="Typical score" value={`${Math.round(fitted.centre)}`} />
+            <Figure label="Chance of a new record" value={formatChance(fitted.record_chance)} />
+          </dl>
+          <ScoreRangeChart range={fitted} />
+          <ScoreRangeLegend excluded={fitted.excluded} />
+        </>
+      ) : (
+        <EmptyState>
+          {isSelf ? toGo(range.data.needed - range.data.games) : `Shown after ${range.data.needed} ranked games.`}
+        </EmptyState>
+      )}
+    </TitledCard>
+  );
+}
+
+/** Progress and the score range are for ranked games; activity counts custom games as well. */
+function Charts({ username, isSelf, ranked }: { username: string; isSelf: boolean; ranked: number }) {
   const [range, setRange] = useState<ProgressRange>("games");
   const series = useQuery({
     queryKey: ["series", username, range],
@@ -72,6 +139,8 @@ function Charts({ username }: { username: string }) {
           </div>
         )}
       </TitledCard>
+
+      <ScoreRangeCard username={username} isSelf={isSelf} ranked={ranked} />
 
       <TitledCard title="Activity">
         {activity.isPending ? (
@@ -129,7 +198,7 @@ export function ProfileView() {
           </EmptyState>
         </Card>
       ) : (
-        <Charts username={user.username} />
+        <Charts username={user.username} isSelf={stats.is_self} ranked={stats.games} />
       )}
     </div>
   );
