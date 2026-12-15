@@ -303,7 +303,7 @@ export async function versusCard({ name, seat }: { name: string | null; seat: Re
             {title}
           </div>
           <div style={{ fontSize: 44, fontWeight: 500, letterSpacing: "-0.02em", marginTop: 4 }}>{name ? "challenged you to a 1v1" : "challenged to a 1v1"}</div>
-          <div style={{ fontSize: 33, color: MUTED, marginTop: 18 }}>Same problems, same time.</div>
+          <div style={{ fontSize: 33, color: MUTED, marginTop: 18 }}>Think you can solve more?</div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 26 }}>
           {seat ?? (

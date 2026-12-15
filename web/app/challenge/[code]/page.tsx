@@ -17,7 +17,7 @@ export async function generateMetadata({ params }: PageProps<"/challenge/[code]"
     openGraph: {
       ...SITE_CARD,
       title: challenge ? inviteTitle(challenge.host) : "A 1v1 on Zetamaxx",
-      description: "Mental math against the clock: same problems, same time. Most solved wins.",
+      description: "You'll both get the same math problems. Whoever solves more before time runs out wins.",
     },
   };
 }
