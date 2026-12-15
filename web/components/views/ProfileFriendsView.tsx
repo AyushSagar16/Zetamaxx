@@ -10,7 +10,7 @@ import { useOwnPage } from "@/components/ProfileLayout";
 import { CARD_FILL, Skeleton, SkeletonRows } from "@/components/Skeleton";
 import { ErrorNote, TitledCard } from "@/components/layout";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLinkItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DotsIcon } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -180,7 +180,6 @@ function FriendMenu({ username, busy, onRemove }: { username: string; busy: bool
         <DotsIcon />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuLinkItem render={<Link href="/challenge" />}>Challenge to a 1v1</DropdownMenuLinkItem>
         <DropdownMenuItem
           variant="danger"
           disabled={busy}

@@ -295,9 +295,9 @@ holds its invite link, who is shown a preview (below).
 `ChallengeView.tsx`, `components/ChallengeMatch.tsx`, `Versus.tsx`; `web/lib/challenge.ts`,
 `useChallenge.ts`): two players, the same seed, settings and seconds; whoever solves more wins.
 - **The link is the only way in.** `/challenge` (open to guests too) sets the duration, operations
-  and ranges and makes the link, `/challenge/{code}`; it is reached from "1v1" in the header and
-  from "Challenge to a 1v1" in a friend's or group member's three-dot menu. Those menus do not
-  fill in the opponent, and nobody is notified: the host sends the link themselves. The first
+  and ranges and makes the link, `/challenge/{code}`; it is reached from "1v1" in the header
+  only. No opponent is chosen and nobody is notified, so friends' and group members' menus do not
+  offer it: the host sends the link themselves. The first
   to accept, signed in or not, has the seat; then the host starts the game.
 - `/challenge` does not wait for Clerk: its form is laid out, unseen, from the first paint, so nothing
   moves as it loads. The lobby's placeholder (`ChallengeSkeleton`) is made of the lobby's own lines.

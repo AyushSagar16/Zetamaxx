@@ -85,7 +85,7 @@ export function ChallengeForm({
 }
 
 /** Where a 1v1 begins: its settings, and the button that makes a link to send. Reached from the
- *  header and from a friend's or group member's menu, and open to anyone, with an account or not.
+ *  header, and open to anyone, with an account or not.
  *
  *  It waits for neither Clerk nor the network (`api` waits for Clerk when the button is
  *  pressed), only for this browser's last settings, which the server cannot know. Until then the
