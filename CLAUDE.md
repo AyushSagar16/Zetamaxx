@@ -308,14 +308,12 @@ holds its invite link, who is shown a preview (below).
   line running from the column's left edge to its right. The lobby has the same
   column and lines (`ChallengeLobby.tsx`), in every state and for both players: a heading,
   "Players", "Game" and the one action.
-- **The one button is in the same place on all of them** (`components/ActionBar.tsx`): "Create
-  challenge link", "Copy link", "Accept challenge" and "Start the game" are each under the last
-  press. It follows the page's content, which is given one height (`ACTION_BODY`, one for a phone
-  and one from `sm` up) under a one-line heading, so a change to either page's lines must keep to
-  that height. On a phone it also sticks to the foot of the window until the page's end, where
-  the footer comes under it (never over it); a line about it (an error, "Reset") goes above the
-  button there, in room always kept for it. Making the link keeps the page's scroll
-  (`scroll: false`), so the button is in the same place even on a scrolled page.
+- The one button ("Create challenge link", "Copy link", "Accept challenge", "Start the game";
+  `components/ActionBar.tsx`) is always 32px under the page's content, never padded out to line
+  up from page to page: the pages are about as tall as each other, so it stays near the last
+  press, and making the link keeps the page's scroll (`scroll: false`) for the same reason. On a
+  phone it sticks to the foot of the window until the page is scrolled to it; the footer
+  always comes under it.
 - The lobby, the game and the result are all `/challenge/{code}`, so a reload at any point comes
   back to the same place, and mid-game to the same problem. The clock never stops for it.
 - The host can change the settings until someone accepts, under the same link (`PATCH`, edited on

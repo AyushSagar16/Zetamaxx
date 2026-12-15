@@ -3,7 +3,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
-import { ACTION_BODY, ActionBar } from "@/components/ActionBar";
+import { ActionBar } from "@/components/ActionBar";
 import { ChallengeSettings } from "@/components/ChallengeSettings";
 import { NarrowPage } from "@/components/layout";
 import { Button } from "@/components/ui/button";
@@ -12,7 +12,6 @@ import { saveToken } from "@/lib/challenge";
 import { readChallengeSettings, saveChallengeSettings } from "@/lib/prefs";
 import { STANDARD, cloneSettings, isStandard, validateSettings, type GameSettings } from "@/lib/settings";
 import type { Challenge } from "@/lib/types";
-import { cn } from "@/lib/utils";
 
 /** As wide as an operation's name and both its ranges need on one line, and no wider. */
 export const FORM_WIDTH = "max-w-md";
@@ -58,7 +57,7 @@ export function ChallengeForm({
         if (!problem && !save.isPending) save.mutate();
       }}
     >
-      <div className={cn("pt-10", ACTION_BODY)}>
+      <div className="mt-10">
         <ChallengeSettings settings={draft} onChange={setDraft} />
       </div>
       <ActionBar
@@ -117,7 +116,7 @@ export function NewChallengeView() {
           onSave={async (settings) => {
             const { code, token } = await api<Challenge & { token: string | null }>("/challenges", { method: "POST", body: { settings } });
             if (token) saveToken(code, token); // no account: this is what makes them the host
-            // Scrolled as it is: the next page is as tall, so its button comes up under this one.
+            // Scrolled as it is: the next page is about as tall, so its button comes up near this one.
             router.push(`/challenge/${code}`, { scroll: false });
           }}
         />

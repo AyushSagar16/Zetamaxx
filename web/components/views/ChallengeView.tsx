@@ -4,7 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ACTION_BODY, ActionBar } from "@/components/ActionBar";
+import { ActionBar } from "@/components/ActionBar";
 import { ChallengeMatch } from "@/components/ChallengeMatch";
 import { GameList, LobbyListsSkeleton, PlayersList } from "@/components/ChallengeLobby";
 import { CheckIcon } from "@/components/FriendButton";
@@ -23,7 +23,7 @@ import type { Challenge } from "@/lib/types";
 import { useChallenge } from "@/lib/useChallenge";
 import { cn } from "@/lib/utils";
 
-/** The page's one action: the same place (`ActionBar`) and size whatever it is. */
+/** The page's one action: the same size whatever it is. */
 const ACTION = "h-11 w-full";
 const LINK = "text-accent-ink underline-offset-4 hover:underline";
 
@@ -34,9 +34,7 @@ export function ChallengeSkeleton() {
       <div aria-hidden="true">
         <Skeleton className="h-7 w-72 max-w-full sm:h-8" />
         <Skeleton className="mt-2 h-5 w-64 max-w-full" />
-        <div className={ACTION_BODY}>
-          <LobbyListsSkeleton />
-        </div>
+        <LobbyListsSkeleton />
         <ActionBar>
           <Skeleton className="h-11" />
         </ActionBar>
@@ -170,33 +168,31 @@ function Lobby({
           <FormHeading title={title}>{line}</FormHeading>
         </div>
 
-        <div className={ACTION_BODY}>
-          <PlayersList
-            challenge={challenge}
-            aside={
-              role === null &&
-              !isSignedIn && (
-                <p className="text-sm text-muted">
-                  Playing as a guest ·{" "}
-                  <Link href={`/sign-in?redirect_url=${encodeURIComponent(`/challenge/${code}`)}`} className={LINK}>
-                    Sign in
-                  </Link>
-                </p>
-              )
-            }
-          />
-          <GameList
-            settings={settings}
-            aside={
-              role === "host" &&
-              phase === "open" && (
-                <Button variant="link" className="h-5 px-0" onClick={onEdit}>
-                  Change settings
-                </Button>
-              )
-            }
-          />
-        </div>
+        <PlayersList
+          challenge={challenge}
+          aside={
+            role === null &&
+            !isSignedIn && (
+              <p className="text-sm text-muted">
+                Playing as a guest ·{" "}
+                <Link href={`/sign-in?redirect_url=${encodeURIComponent(`/challenge/${code}`)}`} className={LINK}>
+                  Sign in
+                </Link>
+              </p>
+            )
+          }
+        />
+        <GameList
+          settings={settings}
+          aside={
+            role === "host" &&
+            phase === "open" && (
+              <Button variant="link" className="h-5 px-0" onClick={onEdit}>
+                Change settings
+              </Button>
+            )
+          }
+        />
 
         {role === "host" && phase === "open" ? (
           <CopyLink link={challengeLink(window.location.origin, code)} />
