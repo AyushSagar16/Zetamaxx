@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, NetworkError, api } from "./api";
-import { newToken, readToken, saveProgress, saveToken, startMoment } from "./challenge";
+import { newToken, readToken, saveProgress, saveToken, sides, startMoment } from "./challenge";
 import { useMe } from "./hooks";
 import type { GameSettings } from "./settings";
 import type { Challenge } from "./types";
@@ -11,9 +11,12 @@ const PLAYER_EVERY = 1000;
 /** Someone who has not accepted, and has only the page to read. */
 const VISITOR_EVERY = 3000;
 
-/** How long one call may take before it is given up for the next, which carries the same news and
- *  more. Shorter than the server waits for a last score (FINAL_GRACE in challenges.py). */
+/** How long one call may take before it is given up for the next, which goes at once with the same
+ *  news and more. A last score has less, because the server waits only 5 seconds for it (FINAL_GRACE
+ *  in challenges.py). Each time in a row it is given up the next has twice as long, for a connection
+ *  that is only slow. */
 const SYNC_LIMIT = 4000;
+const LAST_LIMIT = 1500;
 /** How long accepting, starting and the like may take before the player is told it failed. */
 const ACT_LIMIT = 10_000;
 
@@ -43,7 +46,9 @@ export function useChallenge(code: string) {
   const newest = useRef(0);
   // When accepting or starting last went through. A sync sent before that tells of the time before it.
   const actedAt = useRef(0);
+  const acting = useRef(false); // one of those is on its way: its answer is the one to show next
   const shown = useRef<GameSettings | undefined>(undefined);
+  const counted = useRef({ round: 0, score: 0 }); // this player's score as the server last had it
 
   /** Takes in an answer about this challenge: from a sync, or from accepting or starting it. */
   const receive = useCallback((next: Challenge, sentAt: number) => {
@@ -57,6 +62,7 @@ export function useChallenge(code: string) {
     playing.current = next.role !== null;
     setChallenge(next);
     shown.current = next.settings;
+    counted.current = { round: next.round, score: sides(next).me?.score ?? 0 };
     const { round } = next;
     const trip = receivedAt - sentAt;
     if (next.role === null || next.starts_in_ms === null || (best.current.round === round && trip >= best.current.trip)) return;
@@ -66,35 +72,39 @@ export function useChallenge(code: string) {
     best.current = { round, trip };
   }, []);
 
-  /** Takes the free seat, starts the game, or asks for a rematch. */
-  const act = useCallback(
-    async (action: "accept" | "start" | "rematch") => {
+  /** One of the calls below: it fails if it takes too long, and its answer is shown before any other. */
+  const ask = useCallback(
+    async (path: string, method: string, body: object) => {
       const sentAt = performance.now();
-      if (action === "accept" && !readToken(code)) saveToken(code, newToken());
-      const next = await callUntil<Challenge & { token?: string }>(AbortSignal.timeout(ACT_LIMIT), `/challenges/${encodeURIComponent(code)}/${action}`, "POST", {
-        token: readToken(code),
-        // Accepting says which settings were on the page, in case the host has just changed them.
-        settings: action === "accept" ? shown.current : undefined,
-      });
-      if (next.token) saveToken(code, next.token);
-      receive(next, sentAt);
-      actedAt.current = performance.now();
+      acting.current = true;
+      try {
+        const next = await callUntil<Challenge & { token?: string }>(AbortSignal.timeout(ACT_LIMIT), `/challenges/${encodeURIComponent(code)}${path}`, method, {
+          token: readToken(code),
+          ...body,
+        });
+        if (next.token) saveToken(code, next.token);
+        receive(next, sentAt);
+        actedAt.current = performance.now();
+      } finally {
+        acting.current = false;
+      }
       syncNow.current();
     },
     [code, receive],
   );
 
-  /** New settings under the same link: the host's, until someone accepts. */
-  const changeSettings = useCallback(
-    async (settings: GameSettings) => {
-      const sentAt = performance.now();
-      const next = await callUntil<Challenge>(AbortSignal.timeout(ACT_LIMIT), `/challenges/${encodeURIComponent(code)}`, "PATCH", { token: readToken(code), settings });
-      receive(next, sentAt);
-      actedAt.current = performance.now();
-      syncNow.current();
+  /** Takes the free seat, starts the game, or asks for a rematch. */
+  const act = useCallback(
+    (action: "accept" | "start" | "rematch") => {
+      if (action === "accept" && !readToken(code)) saveToken(code, newToken());
+      // Accepting says which settings were on the page, in case the host has just changed them.
+      return ask(`/${action}`, "POST", action === "accept" ? { settings: shown.current } : {});
     },
-    [code, receive],
+    [code, ask],
   );
+
+  /** New settings under the same link: the host's, until someone accepts. */
+  const changeSettings = useCallback((settings: GameSettings) => ask("", "PATCH", { settings }), [ask]);
 
   useEffect(() => {
     if (!isLoaded) return;
@@ -102,6 +112,7 @@ export function useChallenge(code: string) {
     let stopped = false;
     let busy: AbortController | null = null;
     let again = false;
+    let givenUp = 0; // calls in a row
     let timer: ReturnType<typeof setTimeout> | undefined;
     // One call at a time: one that is asked for meanwhile follows it.
     const sync = async () => {
@@ -111,17 +122,29 @@ export function useChallenge(code: string) {
       }
       clearTimeout(timer);
       const call = (busy = new AbortController());
-      const limit = setTimeout(() => call.abort(), SYNC_LIMIT);
+      let late = false;
+      const limit = setTimeout(
+        () => {
+          late = true;
+          call.abort();
+        },
+        (mine.current.done ? LAST_LIMIT : SYNC_LIMIT) * 2 ** Math.min(givenUp, 3),
+      );
       // After the game too: the opponent may ask for a rematch.
       let wait: number | null = PLAYER_EVERY;
       try {
         const sentAt = performance.now();
         const next = await callUntil<Challenge>(call.signal, `/challenges/${encodeURIComponent(code)}/sync`, "POST", { token: readToken(code), ...mine.current });
         if (stopped) return;
-        if (sentAt >= actedAt.current) receive(next, sentAt);
+        givenUp = 0;
+        if (sentAt >= actedAt.current && !acting.current) receive(next, sentAt);
         if (next.role === null && !playing.current) wait = VISITOR_EVERY;
       } catch (failure) {
         if (stopped) return;
+        if (late) {
+          givenUp++;
+          wait = 0;
+        }
         if (!again) setError(failure);
         // Gone, or never there: nothing to wait for. Anything else may pass.
         if (failure instanceof ApiError && failure.status === 404) wait = null;
@@ -158,7 +181,9 @@ export function useChallenge(code: string) {
 
   /** This player's score so far. It goes with the next call; the last one goes at once. */
   const report = useCallback((round: number, score: number, done = false) => {
-    mine.current = { round, score, done };
+    // A tab nobody played in, beside the one that was: the last score is the other one's to give.
+    const idle = counted.current.round === round && score < counted.current.score;
+    mine.current = { round, score, done: done && !idle };
     saveProgress(code, round, score);
     if (done) syncNow.current();
   }, [code]);

@@ -92,7 +92,8 @@ export function ChallengeMatch({ seed, settings: latest, startAt, savedScore, op
     frame = requestAnimationFrame(tick);
     // A timeout, not the frames, ends the game: they pause while the tab is out of sight.
     const end = setTimeout(
-      () => first.current.onFinish(engineRef.current?.score ?? 0, engineRef.current?.solved.slice(first.current.savedScore) ?? []),
+      // Reloaded right at the end, the game may be over before it was set up again here.
+      () => first.current.onFinish(Math.max(engineRef.current?.score ?? 0, first.current.savedScore), engineRef.current?.solved.slice(first.current.savedScore) ?? []),
       startAt + settings.duration * 1000 - performance.now(),
     );
     return () => {

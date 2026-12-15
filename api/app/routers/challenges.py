@@ -67,7 +67,7 @@ class AcceptIn(TokenIn):
 
 
 class SyncIn(TokenIn):
-    round: int = 1  # the game the score is from: a late call must not count in the rematch
+    round: int = Field(1, ge=1, le=1_000_000)  # the game the score is from: a late call must not count in the rematch
     score: int = Field(0, ge=0, le=MAX_PROBLEMS)
     done: bool = False  # the sender's clock has run out: this is their last score
 

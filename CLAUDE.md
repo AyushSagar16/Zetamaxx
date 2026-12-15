@@ -327,8 +327,8 @@ holds its invite link, who is shown a preview (below).
   browser and the API needs setting up for it. The game itself never waits for one.
 - The start is sent as milliseconds from now (`starts_in_ms`), never as a time of day, because
   the two browsers' clocks need not agree; `startMoment` takes off half the round trip.
-  A call that gets no answer is given up after 4 seconds, less than the 5 a last score has, so one
-  stuck request never stops the rest. Each tab also keeps its own count
+  A call that gets no answer is given up for the next after 4 seconds (1.5 for a last score, which
+  has 5 to arrive), so one stuck request never stops the rest. Each tab also keeps its own count
   (`zetamaxx.challengeProgress` in `sessionStorage`) for a reload between two calls.
 - The result is final when both last scores are in, or 5 seconds after the end without one. From
   then both pages show the server's two scores, never their own count, or after a lost connection

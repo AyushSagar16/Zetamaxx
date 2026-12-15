@@ -284,11 +284,11 @@ function ChallengeResult({ challenge, played, act }: { challenge: Challenge; pla
         <ResultsDetails
           problems={played?.problems ?? []}
           status={
-            rematch.isError ? <span className="text-danger">{errorMessage(rematch.error)}</span>
-            : final && counted > mine ? <span>Your connection dropped, so {counted - mine === 1 ? "your last answer" : `your last ${counted - mine} answers`} didn&apos;t count.</span>
+            rematch.isError && !me!.rematch ? <span className="text-danger">{errorMessage(rematch.error)}</span>
             : final && !opponent!.here ? <span>{Name} has left the page</span>
             : me!.rematch ? <span>Waiting for {name} to accept the rematch…</span>
             : opponent!.rematch ? <span className="font-medium text-text">{Name} wants a rematch</span>
+            : final && counted > mine ? <span>Your last {counted - mine === 1 ? "answer" : `${counted - mine} answers`} arrived too late to count.</span>
             : <span>1v1 games aren&apos;t saved to your match history.</span>
           }
           actions={
