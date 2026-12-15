@@ -1,0 +1,147 @@
+from datetime import timedelta
+
+from sqlalchemy import func, select
+
+from app.db import SessionLocal
+from app.game.settings import STANDARD
+from app.models import Challenge, Game
+from tests.conftest import auth
+
+SHORT = {**STANDARD, "duration": 30}
+
+
+def headers(user):
+    return auth(user) if user else {}
+
+
+async def create(client, user, settings=SHORT) -> str:
+    r = await client.post("/api/challenges", json={"settings": settings}, headers=auth(user))
+    assert r.status_code == 200, r.text
+    return r.json()["code"]
+
+
+async def accept(client, code, user=None):
+    return await client.post(f"/api/challenges/{code}/accept", headers=headers(user))
+
+
+async def begin(client, code, user):
+    return await client.post(f"/api/challenges/{code}/start", headers=headers(user))
+
+
+async def sync(client, code, user=None, **body) -> dict:
+    r = await client.post(f"/api/challenges/{code}/sync", json=body, headers=headers(user))
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+async def test_a_guest_plays_the_host_from_link_to_result(client, make_user, clock):
+    ada = await make_user("ada", display_name="Ada L")
+    code = await create(client, ada)
+
+    # The link shows the challenge to anyone, without the host's full name when signed out.
+    seen = (await client.get(f"/api/challenges/{code}")).json()
+    assert (seen["phase"], seen["role"], seen["guest"], seen["settings"]) == ("open", None, None, SHORT)
+    assert seen["host"]["user"]["username"] == "ada" and seen["host"]["user"]["display_name"] is None
+
+    accepted = (await accept(client, code)).json()
+    token = accepted["token"]
+    assert (accepted["phase"], accepted["role"], accepted["guest"]["user"]) == ("ready", "guest", None)
+    assert (await sync(client, code, ada))["guest"]["here"] is True
+
+    started = (await begin(client, code, ada)).json()
+    assert started["starts_in_ms"] == 4000 and started["seed"] is not None
+    assert (await sync(client, code, token=token))["seed"] == started["seed"]
+    assert (await sync(client, code))["seed"] is None  # an onlooker is not told
+
+    clock.shift(timedelta(seconds=14))
+    await sync(client, code, ada, score=5)
+    mid = await sync(client, code, token=token, score=7)
+    assert (mid["host"]["score"], mid["guest"]["score"], mid["phase"]) == (5, 7, "playing")
+
+    clock.shift(timedelta(seconds=20))
+    await sync(client, code, ada, score=11, done=True)
+    over = await sync(client, code, token=token, score=12, done=True)
+    assert (over["phase"], over["host"]["score"], over["guest"]["score"]) == ("finished", 11, 12)
+
+    async with SessionLocal() as session:
+        assert (await session.execute(select(func.count()).select_from(Game))).scalar() == 0
+
+
+async def test_making_and_starting_need_the_right_player(client, make_user):
+    ada, alan = await make_user("ada"), await make_user("alan")
+    assert (await client.post("/api/challenges", json={"settings": SHORT})).status_code == 401
+    code = await create(client, ada)
+    assert (await begin(client, code, ada)).json()["error"]["code"] == "no_opponent"
+    assert (await accept(client, code, ada)).json()["error"]["code"] == "own_challenge"
+    assert (await accept(client, code, alan)).status_code == 200
+    assert (await begin(client, code, alan)).status_code == 403
+    assert (await begin(client, code, None)).status_code == 401
+
+
+async def test_only_one_player_can_accept(client, make_user):
+    ada, alan, emmy = [await make_user(name) for name in ("ada", "alan", "emmy")]
+    code = await create(client, ada)
+    first = (await accept(client, code, alan)).json()
+    # Accepting again (another device) is the same seat; anyone else is too late.
+    assert (await accept(client, code, alan)).json()["token"] == first["token"]
+    assert (await accept(client, code, emmy)).json()["error"]["code"] == "challenge_taken"
+    assert (await accept(client, code)).json()["error"]["code"] == "challenge_taken"
+    assert (await sync(client, code, emmy, token="wrong", score=9))["role"] is None
+    assert (await sync(client, code, token="ключ"))["role"] is None  # a token need not be ASCII to be wrong
+
+
+async def test_starting_twice_keeps_the_first_start(client, make_user, clock):
+    ada = await make_user("ada")
+    code = await create(client, ada)
+    await accept(client, code)
+    first = (await begin(client, code, ada)).json()
+    clock.shift(timedelta(seconds=1))
+    second = (await begin(client, code, ada)).json()
+    assert second["seed"] == first["seed"] and second["starts_in_ms"] == 3000
+
+
+async def test_scores_count_only_during_the_game_and_never_fall(client, make_user, clock):
+    ada = await make_user("ada")
+    code = await create(client, ada)
+    token = (await accept(client, code)).json()["token"]
+    assert (await sync(client, code, ada, score=9))["host"]["score"] == 0  # not started
+    await begin(client, code, ada)
+    assert (await sync(client, code, ada, score=9))["host"]["score"] == 0  # still counting down
+    clock.shift(timedelta(seconds=5))
+    assert (await sync(client, code, ada, score=3))["host"]["score"] == 3
+    assert (await sync(client, code, ada, score=0))["host"]["score"] == 3  # reloaded
+    clock.shift(timedelta(seconds=29))
+    await sync(client, code, ada, score=4, done=True)
+    assert (await sync(client, code, ada, score=50))["host"]["score"] == 4  # that was the last one
+    # The other player never came back: the result stands after a few seconds.
+    assert (await sync(client, code, ada))["phase"] == "playing"
+    clock.shift(timedelta(seconds=6))
+    final = await sync(client, code, token=token, score=40, done=True)
+    assert (final["phase"], final["guest"]["score"]) == ("finished", 0)
+
+
+async def test_a_player_who_stops_calling_is_away(client, make_user, clock):
+    ada = await make_user("ada")
+    code = await create(client, ada)
+    await accept(client, code)
+    assert (await sync(client, code, ada))["guest"]["here"] is True
+    clock.shift(timedelta(seconds=11))
+    state = await sync(client, code, ada)
+    assert (state["guest"]["here"], state["host"]["here"]) == (False, True)
+
+
+async def test_challenges_expire_and_are_removed(client, make_user, clock):
+    ada = await make_user("ada")
+    code = await create(client, ada)
+    clock.shift(timedelta(hours=25))
+    assert (await client.get(f"/api/challenges/{code}")).status_code == 404
+    assert (await accept(client, code)).status_code == 404
+    await create(client, ada)
+    async with SessionLocal() as session:
+        assert (await session.execute(select(func.count()).select_from(Challenge))).scalar() == 1
+
+
+async def test_settings_are_checked(client, make_user):
+    ada = await make_user("ada")
+    bad = {**SHORT, "ops": dict.fromkeys(("add", "sub", "mul", "div"), False)}
+    assert (await client.post("/api/challenges", json={"settings": bad}, headers=auth(ada))).status_code == 422

@@ -1,0 +1,230 @@
+"""1v1 challenges.
+
+One player makes a challenge and sends its link; whoever opens it first can accept, signed in or
+not; the maker then starts it, and both play the same problems over the same seconds. While the
+page is open each browser calls `sync` about once a second, which carries its own score up and
+the other player's down.
+
+Nothing here is saved to a match history and no record comes of it, so unlike `games` the
+scores are the ones the browsers report.
+"""
+
+import secrets
+from datetime import datetime, timedelta
+from typing import Literal
+
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel, Field
+from sqlalchemy import delete, select, update
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.auth import optional_user, require_user
+from app.db import get_session
+from app.errors import APIError, forbidden, not_found
+from app.game.settings import GameSettings
+from app.models import Challenge, User, utcnow
+from app.routers.groups import new_invite_code
+from app.schemas.user import UserBrief
+from app.services.validation import MAX_PROBLEMS
+from app.services.visibility import sees_names
+
+router = APIRouter(prefix="/api/challenges", tags=["challenges"])
+
+LIFETIME = timedelta(hours=24)  # from when it is made, and again from when it is started
+COUNTDOWN = timedelta(seconds=4)  # long enough for the other browser to hear of the start
+# How long after the end a last score may still arrive. Then the result stands, whoever is missing.
+FINAL_GRACE = timedelta(seconds=5)
+# A player not heard from for this long is taken to have left the page.
+AWAY_AFTER = timedelta(seconds=10)
+SEEN_EVERY = timedelta(seconds=3)  # how often that is written down
+
+Role = Literal["host", "guest"]
+
+
+class ChallengeIn(BaseModel):
+    settings: GameSettings
+
+
+class SyncIn(BaseModel):
+    token: str | None = Field(None, max_length=64)
+    score: int = Field(0, ge=0, le=MAX_PROBLEMS)
+    done: bool = False  # the sender's clock has run out: this is their last score
+
+
+class PlayerOut(BaseModel):
+    user: UserBrief | None  # null for someone playing without an account
+    score: int
+    here: bool  # whether their page is open now
+
+
+class ChallengeOut(BaseModel):
+    code: str
+    settings: dict
+    # open: nobody has accepted; ready: waiting for the host to start; playing: from the start of
+    # the countdown until both last scores are in; finished: the scores are final.
+    phase: Literal["open", "ready", "playing", "finished"]
+    role: Role | None  # which player is asking; null for anyone else
+    host: PlayerOut
+    guest: PlayerOut | None
+    seed: int | None  # the players only, once started
+    starts_in_ms: int | None  # relative, so the browsers' clocks need not agree; negative once running
+
+
+class AcceptOut(ChallengeOut):
+    token: str
+
+
+def _ends_at(challenge: Challenge) -> datetime:
+    return challenge.starts_at + timedelta(seconds=challenge.settings["duration"])
+
+
+def _phase(challenge: Challenge, now: datetime) -> str:
+    if challenge.starts_at is None:
+        return "ready" if challenge.guest_token else "open"
+    both_done = challenge.host_done and challenge.guest_done
+    return "finished" if both_done or now > _ends_at(challenge) + FINAL_GRACE else "playing"
+
+
+def _role(challenge: Challenge, user: User | None, token: str | None) -> Role | None:
+    if user is not None and user.id == challenge.host_user_id:
+        return "host"
+    if challenge.guest_token is None:
+        return None
+    if user is not None and user.id == challenge.guest_user_id:
+        return "guest"
+    if token and secrets.compare_digest(token.encode(), challenge.guest_token.encode()):
+        return "guest"
+    return None
+
+
+def _out(challenge: Challenge, role: Role | None, viewer: User | None) -> dict:
+    now = utcnow()
+
+    def player(user: User | None, score: int, seen_at: datetime | None) -> PlayerOut:
+        return PlayerOut(
+            user=UserBrief.of(user, sees_names(viewer)) if user else None,
+            score=score,
+            here=seen_at is not None and now - seen_at < AWAY_AFTER,
+        )
+
+    starts_at = challenge.starts_at
+    return {
+        "code": challenge.code,
+        "settings": challenge.settings,
+        "phase": _phase(challenge, now),
+        "role": role,
+        "host": player(challenge.host, challenge.host_score, challenge.host_seen_at),
+        "guest": player(challenge.guest, challenge.guest_score, challenge.guest_seen_at)
+        if challenge.guest_token
+        else None,
+        "seed": challenge.seed if role else None,
+        "starts_in_ms": round((starts_at - now).total_seconds() * 1000) if starts_at else None,
+    }
+
+
+async def _load(session: AsyncSession, code: str) -> Challenge:
+    """The challenge as the database has it now (read again if this request already had it)."""
+    query = select(Challenge).where(Challenge.code == code).execution_options(populate_existing=True)
+    challenge = (await session.execute(query)).scalar_one_or_none()
+    if challenge is None or challenge.expires_at < utcnow():
+        raise not_found("This challenge link is not valid")
+    return challenge
+
+
+@router.post("", response_model=ChallengeOut)
+async def create_challenge(
+    body: ChallengeIn, user: User = Depends(require_user), session: AsyncSession = Depends(get_session)
+):
+    now = utcnow()
+    await session.execute(delete(Challenge).where(Challenge.expires_at < now))
+    code = new_invite_code()
+    session.add(Challenge(code=code, settings=body.settings.as_dict(), host_user_id=user.id, expires_at=now + LIFETIME))
+    await session.commit()
+    return _out(await _load(session, code), "host", user)
+
+
+@router.get("/{code}", response_model=ChallengeOut)
+async def get_challenge(
+    code: str, user: User | None = Depends(optional_user), session: AsyncSession = Depends(get_session)
+):
+    """What the link leads to, for whoever has it."""
+    challenge = await _load(session, code)
+    return _out(challenge, _role(challenge, user, None), user)
+
+
+@router.post("/{code}/accept", response_model=AcceptOut)
+async def accept_challenge(
+    code: str, user: User | None = Depends(optional_user), session: AsyncSession = Depends(get_session)
+):
+    challenge = await _load(session, code)
+    role = _role(challenge, user, None)
+    if role == "host":
+        raise APIError(409, "own_challenge", "This is your own challenge. Send the link to someone else")
+    if role is None:
+        # Only a free seat is taken, so of two people accepting at once one gets it.
+        taken = await session.execute(
+            update(Challenge)
+            .where(Challenge.id == challenge.id, Challenge.guest_token.is_(None))
+            .values(
+                guest_token=secrets.token_urlsafe(32), guest_user_id=user.id if user else None, guest_seen_at=utcnow()
+            )
+        )
+        await session.commit()
+        if taken.rowcount == 0:
+            raise APIError(409, "challenge_taken", "Someone else has already accepted this challenge")
+        challenge = await _load(session, code)
+    return {**_out(challenge, "guest", user), "token": challenge.guest_token}
+
+
+@router.post("/{code}/start", response_model=ChallengeOut)
+async def start_challenge(code: str, user: User = Depends(require_user), session: AsyncSession = Depends(get_session)):
+    challenge = await _load(session, code)
+    if _role(challenge, user, None) != "host":
+        raise forbidden("Only the player who made this challenge can start it")
+    if challenge.guest_token is None:
+        raise APIError(409, "no_opponent", "Nobody has accepted this challenge yet")
+    now = utcnow()
+    # Started once: a second press answers with the game already under way.
+    await session.execute(
+        update(Challenge)
+        .where(Challenge.id == challenge.id, Challenge.starts_at.is_(None))
+        .values(seed=secrets.randbits(32), starts_at=now + COUNTDOWN, expires_at=now + LIFETIME)
+    )
+    await session.commit()
+    return _out(await _load(session, code), "host", user)
+
+
+@router.post("/{code}/sync", response_model=ChallengeOut)
+async def sync_challenge(
+    code: str,
+    body: SyncIn,
+    user: User | None = Depends(optional_user),
+    session: AsyncSession = Depends(get_session),
+):
+    """Called over and over while the page is open: how things stand, and from a player
+    also their score so far. Someone who is not playing only reads."""
+    challenge = await _load(session, code)
+    role = _role(challenge, user, body.token)
+    if role is None:
+        return _out(challenge, None, user)
+
+    now = utcnow()
+    changed = False
+    seen_at = getattr(challenge, f"{role}_seen_at")
+    if seen_at is None or now - seen_at >= SEEN_EVERY:
+        setattr(challenge, f"{role}_seen_at", now)
+        changed = True
+    counting = challenge.starts_at is not None and challenge.starts_at <= now and _phase(challenge, now) == "playing"
+    if counting and not getattr(challenge, f"{role}_done"):
+        # A score only rises: a page reloaded in the middle of a game starts by reporting 0.
+        if body.score > getattr(challenge, f"{role}_score"):
+            setattr(challenge, f"{role}_score", body.score)
+            changed = True
+        if body.done:
+            setattr(challenge, f"{role}_done", True)
+            changed = True
+    if changed:
+        await session.commit()
+        # The other player may have written their half of the row meanwhile.
+        challenge = await _load(session, code)
+    return _out(challenge, role, user)
