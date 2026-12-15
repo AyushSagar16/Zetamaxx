@@ -18,8 +18,8 @@ export function PageShell({ title, actions, children }: { title?: ReactNode; act
   );
 }
 
-/** A page that is one thing to read and act on (an invite, a challenge): one narrow column between the header and the footer, a little above the
- *  middle (more room is kept under it than over it): dead centre reads as too low. */
+/** A page that is one thing to read and act on (an invite, a challenge): one narrow column between
+ *  the header and the footer, a little above the middle (more room is kept under it than over it): dead centre reads as too low. */
 export function NarrowPage({
   children,
   busy = false,
@@ -37,7 +37,7 @@ export function NarrowPage({
     <main
       className={cn(
         "mx-auto flex w-full max-w-content flex-1 flex-col items-center px-6",
-        fromTop ? "pt-[clamp(2rem,6vh,6rem)] sm:pb-10" : "justify-center pb-24 pt-8 [@media(max-height:900px)]:pb-12",
+        fromTop ? "pt-[clamp(2rem,6vh,6rem)] sm:pb-10" : "justify-center pb-24 pt-8",
       )}
       aria-busy={busy || undefined}
     >

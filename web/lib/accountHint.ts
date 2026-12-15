@@ -9,7 +9,7 @@
 // Three things read it: the script below, which runs in <head> before the first paint and puts
 // the hint on <html> (data-account, --account-width, --account-name); the rules under "account
 // placeholder" in app/globals.css, which size the placeholder from those; and the header, which
-// keeps the hint up to date (components/Header.tsx).
+// keeps the hint up to date and on a phone drops the site's name for it (components/Header.tsx).
 
 const KEY = "zetamaxx.account";
 // What a username may be made of. It is written into a CSS string, so nothing else is let through.
