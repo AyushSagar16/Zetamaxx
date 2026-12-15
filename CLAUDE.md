@@ -304,6 +304,9 @@ holds its invite link, who is shown a preview (below).
   line running from the column's left edge to its right. The lobby gives them as a few centred lines (`ChallengeTerms`).
 - The lobby, the game and the result are all `/challenge/{code}`, so a reload at any point comes
   back to the same place, and mid-game to the same problem. The clock never stops for it.
+- The host can change the settings until someone accepts, under the same link (`PATCH`, edited on
+  the challenge's own page); after that they are fixed. Accepting sends the settings that were on
+  the page, and is refused (`settings_changed`) if they are no longer the ones.
 - **Nothing is saved**: no `games` row, history, record or streak. A row in `challenges` lasts a
   day (`expires_at`) and is deleted when a later challenge is made. Because nothing comes of
   them, the scores are the browsers' own counts, unlike every other game's.

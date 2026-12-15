@@ -10,6 +10,7 @@ import { CheckIcon } from "@/components/FriendButton";
 import { ResultsDetails } from "@/components/Results";
 import { Skeleton } from "@/components/Skeleton";
 import { Versus } from "@/components/Versus";
+import { ChallengeForm, FORM_WIDTH, FormHeading } from "@/components/views/NewChallengeView";
 import { NarrowPage } from "@/components/layout";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ApiError, errorMessage } from "@/lib/api";
@@ -93,13 +94,23 @@ function CopyLink({ link }: { link: string }) {
 
 /** Everything before the game: the link for the host to send, the challenge for whoever opens
  *  it, and the wait for the host once it is accepted. */
-function Lobby({ challenge, act, refresh }: { challenge: Challenge; act: (action: "accept" | "start") => Promise<void>; refresh: () => void }) {
+function Lobby({
+  challenge,
+  act,
+  refresh,
+  onEdit,
+}: {
+  challenge: Challenge;
+  act: (action: "accept" | "start") => Promise<void>;
+  refresh: () => void;
+  onEdit: () => void;
+}) {
   const { isSignedIn } = useMe();
   const { code, phase, role, host, settings } = challenge;
   const { me, opponent } = sides(challenge);
   const action = useMutation({
     mutationFn: act,
-    onError: refresh, // someone else may have just taken the seat: the page then says so
+    onError: refresh, // someone else may have just taken the seat, or the settings changed: the page then shows it
   });
   const hostName = playerName(host);
 
@@ -162,9 +173,9 @@ function Lobby({ challenge, act, refresh }: { challenge: Challenge; act: (action
         <ChallengeTerms settings={settings} className="mt-10" />
         <p className="mt-6 text-center text-xs leading-5 text-muted">
           {role === "host" && phase === "open" ? (
-            <Link href="/challenge" className={LINK}>
+            <Button variant="link" size="xs" onClick={onEdit}>
               Change settings
-            </Link>
+            </Button>
           ) : (
             "You both get the same problems. An answer counts the moment it is right, with no Enter."
           )}
@@ -224,7 +235,10 @@ function ChallengeResult({ challenge, played, act }: { challenge: Challenge; pla
 }
 
 function ChallengePage({ code }: { code: string }) {
-  const { challenge, error, startAt, report, act, refresh } = useChallenge(code);
+  const { challenge, error, startAt, report, act, changeSettings, refresh } = useChallenge(code);
+  // The host changing the settings, here on the challenge's own page, so an opponent who
+  // accepts meanwhile is not missed: the lobby then comes back by itself.
+  const [editing, setEditing] = useState(false);
   // This player's own game, once its clock has run out here.
   const [last, setLast] = useState<Played | null>(null);
 
@@ -250,7 +264,26 @@ function ChallengePage({ code }: { code: string }) {
   if (role === null && phase !== "open") {
     return <Notice title="This challenge is taken">Two players are already in it. Ask for a new link to play.</Notice>;
   }
-  if (phase === "open" || phase === "ready") return <Lobby challenge={challenge} act={act} refresh={refresh} />;
+  if (phase === "open" && role === "host" && editing) {
+    return (
+      <NarrowPage className={FORM_WIDTH}>
+        <div className="fade-in">
+          <FormHeading title="Change settings">Your link stays the same, so one you&apos;ve already sent still works.</FormHeading>
+          <ChallengeForm
+            initial={challenge.settings}
+            action="Save"
+            busy="Saving…"
+            onSave={async (settings) => {
+              await changeSettings(settings);
+              setEditing(false);
+            }}
+            onCancel={() => setEditing(false)}
+          />
+        </div>
+      </NarrowPage>
+    );
+  }
+  if (phase === "open" || phase === "ready") return <Lobby challenge={challenge} act={act} refresh={refresh} onEdit={() => setEditing(true)} />;
   if (phase === "playing" && !played && seed !== null && startAt !== null) {
     const { me, opponent } = sides(challenge);
     return (

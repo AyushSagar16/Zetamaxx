@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api } from "./api";
 import { readToken, saveToken, startMoment } from "./challenge";
 import { useMe } from "./hooks";
+import type { GameSettings } from "./settings";
 import type { Challenge } from "./types";
 
 const PLAYER_EVERY = 1000;
@@ -26,12 +27,14 @@ export function useChallenge(code: string) {
   const syncNow = useRef(() => {});
   // When accepting or starting last went through. A sync sent before that tells of the time before it.
   const actedAt = useRef(0);
+  const shown = useRef<GameSettings | undefined>(undefined);
 
   /** Takes in an answer about this challenge: from a sync, or from accepting or starting it. */
   const receive = useCallback((next: Challenge, sentAt: number) => {
     const receivedAt = performance.now();
     setError(null);
     setChallenge(next);
+    shown.current = next.settings;
     const { round } = next;
     const trip = receivedAt - sentAt;
     if (next.role === null || next.starts_in_ms === null || (best.current.round === round && trip >= best.current.trip)) return;
@@ -47,9 +50,22 @@ export function useChallenge(code: string) {
       const sentAt = performance.now();
       const next = await api<Challenge & { token?: string }>(`/challenges/${encodeURIComponent(code)}/${action}`, {
         method: "POST",
-        body: { token: readToken(code) },
+        // Accepting says which settings were on the page, in case the host has just changed them.
+        body: action === "accept" ? { settings: shown.current } : { token: readToken(code) },
       });
       if (next.token) saveToken(code, next.token);
+      receive(next, sentAt);
+      actedAt.current = performance.now();
+      syncNow.current();
+    },
+    [code, receive],
+  );
+
+  /** New settings under the same link: the host's, until someone accepts. */
+  const changeSettings = useCallback(
+    async (settings: GameSettings) => {
+      const sentAt = performance.now();
+      const next = await api<Challenge>(`/challenges/${encodeURIComponent(code)}`, { method: "PATCH", body: { settings } });
       receive(next, sentAt);
       actedAt.current = performance.now();
       syncNow.current();
@@ -120,5 +136,5 @@ export function useChallenge(code: string) {
   const refresh = useCallback(() => syncNow.current(), []);
 
   const startAt = start && start.round === challenge?.round ? start.moment : null;
-  return { challenge, error, startAt, report, act, refresh };
+  return { challenge, error, startAt, report, act, changeSettings, refresh };
 }
