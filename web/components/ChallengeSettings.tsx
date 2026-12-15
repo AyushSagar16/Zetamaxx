@@ -6,13 +6,10 @@ import { Label } from "@/components/ui/label";
 import { DURATIONS, OP_LABELS, cloneSettings, settingsSummary, type GameSettings } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 
-/** A part of the page: its name in the left column, what it is about in the right. A rule over
- *  it is all that sets it apart; on a phone the name sits above. */
-export const SECTION = "grid gap-x-8 gap-y-3 border-t border-border py-6 sm:grid-cols-[5rem_1fr]";
-
-/** A 1v1's settings, laid out on the page itself. The time is picked from a row of numbers the
- *  size of the game's own, and each operation is a line with its ranges beside it. The settings
- *  window (SettingsFields) has the same choices in less room. */
+/** A 1v1's settings, laid out on the page itself, every line of it running from the column's left
+ *  edge to its right. The time is picked from a row of numbers the size of the game's own,
+ *  and each operation is a line, its name at one end and its ranges at the other. The
+ *  settings window (SettingsFields) has the same choices in less room. */
 export function ChallengeSettings({ settings, onChange }: { settings: GameSettings; onChange: (next: GameSettings) => void }) {
   const update = (change: (next: GameSettings) => void) => {
     const next = cloneSettings(settings);
@@ -21,15 +18,16 @@ export function ChallengeSettings({ settings, onChange }: { settings: GameSettin
   };
   return (
     <>
-      <div role="radiogroup" aria-labelledby="challenge-time" className={cn(SECTION, "sm:items-baseline")}>
+      <div role="radiogroup" aria-labelledby="challenge-time">
         <h2 id="challenge-time" className="text-sm text-muted">
-          Time
+          Seconds
         </h2>
-        <div className="flex items-baseline gap-5 sm:gap-7">
+        {/* The first number starts at the left edge and the last ends at the right. */}
+        <div className="mt-2 flex items-baseline justify-between">
           {DURATIONS.map((duration) => (
             <label
               key={duration}
-              className="nums relative cursor-pointer rounded text-[32px] font-medium leading-tight text-muted/60 transition-colors duration-150 hover:text-text has-checked:text-accent-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-4 sm:text-[40px]"
+              className="nums relative cursor-pointer rounded text-[40px] font-medium leading-tight text-muted/60 transition-colors duration-150 hover:text-text has-checked:text-accent-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-4 sm:text-5xl"
             >
               <input
                 type="radio"
@@ -37,39 +35,35 @@ export function ChallengeSettings({ settings, onChange }: { settings: GameSettin
                 className="sr-only"
                 checked={settings.duration === duration}
                 onChange={() => update((next) => (next.duration = duration))}
-                aria-label={`${duration} seconds`}
               />
               {duration}
             </label>
           ))}
-          <span aria-hidden="true" className="-ml-2 text-sm text-muted sm:-ml-3">
-            seconds
-          </span>
         </div>
       </div>
 
-      <div role="group" aria-labelledby="challenge-problems" className={SECTION}>
-        <h2 id="challenge-problems" className="text-sm leading-7 text-muted">
+      <div role="group" aria-labelledby="challenge-problems" className="mt-10">
+        <h2 id="challenge-problems" className="text-sm text-muted">
           Problems
         </h2>
-        <ul className="space-y-4">
+        <ul className="mt-3 divide-y divide-border border-y border-border">
           {ROWS.map((row) => {
             const on = settings.ops[row.op];
             const locked = rangesLocked(row, settings);
+            const reversed = "reverses" in row;
             return (
-              // As tall as the number fields whether it has them or not, so the lines are evenly spaced.
-              <li key={row.op} className="grid items-center gap-x-6 gap-y-1.5 sm:min-h-7 sm:grid-cols-[9rem_1fr]">
+              // One height for every line. On a phone the ranges do not fit beside the name and go under it.
+              <li key={row.op} className={cn("flex min-h-13 justify-between gap-x-4 gap-y-2 py-3", reversed ? "items-center" : "flex-col sm:flex-row sm:items-center")}>
                 <Label className={CHECK_LABEL}>
                   <Checkbox checked={on} onCheckedChange={(checked) => update((next) => (next.ops[row.op] = checked))} />
                   {OP_LABELS[row.op]}
                 </Label>
-                {"reverses" in row ? (
-                  <p className={cn("text-sm text-muted transition-opacity duration-150 max-sm:pl-7", !on && "opacity-50")}>
-                    {OP_LABELS[row.reverses]} in reverse
-                  </p>
+                {reversed ? (
+                  <p className={cn("text-sm text-muted transition-opacity duration-150", !on && "opacity-50")}>{OP_LABELS[row.reverses]} in reverse</p>
                 ) : (
-                  <div className={cn("flex flex-wrap items-center gap-y-1.5 text-sm text-muted transition-opacity duration-150 max-sm:pl-7", locked && "opacity-50")}>
+                  <div className={cn("flex items-center text-sm text-muted transition-opacity duration-150 max-sm:pl-7", locked && "opacity-50")}>
                     <RangeFields
+                      bare
                       label={`${OP_LABELS[row.op]}, first number`}
                       value={settings[row.op].a}
                       disabled={locked}
@@ -77,6 +71,7 @@ export function ChallengeSettings({ settings, onChange }: { settings: GameSettin
                     />
                     <SignIcon op={row.op} />
                     <RangeFields
+                      bare
                       label={`${OP_LABELS[row.op]}, second number`}
                       value={settings[row.op].b}
                       disabled={locked}

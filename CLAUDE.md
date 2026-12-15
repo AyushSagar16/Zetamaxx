@@ -300,8 +300,8 @@ holds its invite link, who is shown a preview (below).
   fill in the opponent, and nobody is notified: the host sends the link themselves. The first
   to accept, signed in or not, has the seat; then the host starts the game.
 - Neither page puts its settings in a card: they lie on the page (`ChallengeSettings.tsx`), the
-  time picked from a row of large numbers and each operation on a line with its ranges, with
-  rules between the parts. The lobby gives them as a few centred lines (`ChallengeTerms`).
+  time picked from a row of large numbers and each operation on a line with its ranges, every
+  line running from the column's left edge to its right. The lobby gives them as a few centred lines (`ChallengeTerms`).
 - The lobby, the game and the result are all `/challenge/{code}`, so a reload at any point comes
   back to the same place, and mid-game to the same problem. The clock never stops for it.
 - **Nothing is saved**: no `games` row, history, record or streak. A row in `challenges` lasts a

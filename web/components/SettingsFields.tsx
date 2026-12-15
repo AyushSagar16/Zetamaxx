@@ -46,16 +46,19 @@ export function rangesLocked(row: (typeof ROWS)[number], settings: GameSettings)
   return !settings.ops[row.op] && !settings.ops[row.sharedWith] && rangeIsValid(a) && rangeIsValid(b);
 }
 
-/** One range, written the way the problem reads: "( 2 to 100 )". Only the numbers have boxes. */
+/** One range, written the way the problem reads: "( 2 to 100 )". Only the numbers have boxes.
+ *  `bare` leaves the brackets out, where the fields should end at the edge of what they are in. */
 export function RangeFields({
   label,
   value,
   disabled,
+  bare = false,
   onChange,
 }: {
   label: string;
   value: Range;
   disabled: boolean;
+  bare?: boolean;
   onChange: (range: Range) => void;
 }) {
   const invalid = !disabled && !rangeIsValid(value);
@@ -83,17 +86,21 @@ export function RangeFields({
   return (
     // Close together, so the pair reads as one thing.
     <span className="inline-flex items-center gap-1.5">
-      <span aria-hidden="true" className="-mr-0.5">
-        (
-      </span>
+      {!bare && (
+        <span aria-hidden="true" className="-mr-0.5">
+          (
+        </span>
+      )}
       {field(0, "from")}
       <span aria-hidden="true" className="text-xs">
         to
       </span>
       {field(1, "to")}
-      <span aria-hidden="true" className="-ml-0.5">
-        )
-      </span>
+      {!bare && (
+        <span aria-hidden="true" className="-ml-0.5">
+          )
+        </span>
+      )}
     </span>
   );
 }

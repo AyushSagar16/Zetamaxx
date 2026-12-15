@@ -4,7 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ChallengeSettings, SECTION } from "@/components/ChallengeSettings";
+import { ChallengeSettings } from "@/components/ChallengeSettings";
 import { Skeleton } from "@/components/Skeleton";
 import { NarrowPage } from "@/components/layout";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -15,14 +15,14 @@ import { STANDARD, cloneSettings, isStandard, validateSettings } from "@/lib/set
 import type { Challenge } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-/** Wide enough for an operation, with both its ranges, to be one line beside the section's name. */
-const WIDTH = "max-w-2xl";
+/** As wide as an operation's name and both its ranges need on one line, and no wider. */
+const WIDTH = "max-w-md";
 
 function Heading() {
   return (
     <header>
       <h1 className="text-2xl font-semibold tracking-tight">Start a 1v1</h1>
-      <p className="mt-2 text-sm text-muted">You both get the same problems and the same time. Whoever solves more wins.</p>
+      <p className="mt-2 text-sm text-muted">Same problems, same time. Whoever solves more wins.</p>
     </header>
   );
 }
@@ -45,27 +45,23 @@ function ChallengeForm() {
         if (!problem && !create.isPending) create.mutate();
       }}
     >
-      <div className="mt-8">
+      <div className="mt-10">
         <ChallengeSettings settings={draft} onChange={setDraft} />
-        {/* The button stands under the settings, in their column. */}
-        <div className={SECTION}>
-          <div className="sm:col-start-2">
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <Button type="submit" variant="primary" disabled={!!problem || create.isPending}>
-                {create.isPending ? "Creating…" : "Create challenge link"}
-              </Button>
-              {!isStandard(draft) && (
-                <Button variant="link" size="sm" className="px-0" onClick={() => setDraft(cloneSettings(STANDARD))}>
-                  Reset
-                </Button>
-              )}
-            </div>
-            {/* Always there, one line tall even when empty, so nothing moves when it is needed. */}
-            <p role="alert" className="mt-3 min-h-5 text-sm text-danger">
-              {problem ?? (create.isError ? errorMessage(create.error) : null)}
-            </p>
-          </div>
-        </div>
+      </div>
+      <Button type="submit" variant="primary" className="mt-8 h-11 w-full" disabled={!!problem || create.isPending}>
+        {create.isPending ? "Creating…" : "Create challenge link"}
+      </Button>
+      {/* One line, always there even when empty, so nothing moves when it is needed: what is
+          wrong, or the way back to the standard settings. */}
+      <div className="mt-3 flex min-h-8 items-center justify-between gap-4 text-sm">
+        <p role="alert" className="text-danger">
+          {problem ?? (create.isError ? errorMessage(create.error) : null)}
+        </p>
+        {!isStandard(draft) && (
+          <Button variant="link" size="sm" className="shrink-0 px-0" onClick={() => setDraft(cloneSettings(STANDARD))}>
+            Reset
+          </Button>
+        )}
       </div>
     </form>
   );
@@ -79,17 +75,10 @@ export function NewChallengeView() {
     return (
       <NarrowPage busy className={WIDTH}>
         <Heading />
-        <div className="mt-8" aria-hidden="true">
-          <div className={SECTION}>
-            <Skeleton className="h-10 w-72 sm:col-start-2 sm:h-12" />
-          </div>
-          <div className={SECTION}>
-            <div className="space-y-4 sm:col-start-2">
-              {[0, 1, 2, 3].map((i) => (
-                <Skeleton key={i} className="h-7 w-full max-w-md" />
-              ))}
-            </div>
-          </div>
+        <div aria-hidden="true">
+          <Skeleton className="mt-10 h-20" />
+          <Skeleton className="mt-10 h-60" />
+          <Skeleton className="mt-8 h-11" />
         </div>
       </NarrowPage>
     );
