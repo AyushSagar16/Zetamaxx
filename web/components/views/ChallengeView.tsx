@@ -345,7 +345,7 @@ function ChallengePage({ code }: { code: string }) {
     return (
       <NarrowPage fromTop className={FORM_WIDTH}>
         <div className="appear">
-          <FormHeading title="Change settings">Your link stays the same, so one you&apos;ve already sent still works.</FormHeading>
+          <FormHeading title="Change settings">Your link stays the same and still works.</FormHeading>
           <ChallengeForm
             initial={challenge.settings}
             action="Save"

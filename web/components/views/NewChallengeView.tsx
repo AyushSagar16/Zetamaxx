@@ -117,7 +117,8 @@ export function NewChallengeView() {
           onSave={async (settings) => {
             const { code, token } = await api<Challenge & { token: string | null }>("/challenges", { method: "POST", body: { settings } });
             if (token) saveToken(code, token); // no account: this is what makes them the host
-            router.push(`/challenge/${code}`);
+            // Scrolled as it is: the next page is as tall, so its button comes up under this one.
+            router.push(`/challenge/${code}`, { scroll: false });
           }}
         />
       </div>
