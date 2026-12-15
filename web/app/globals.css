@@ -48,7 +48,8 @@
   /* The accent as text. */
   --accent-ink: var(--accent);
   --danger: #b42318;
-  /* How a 1v1 stands, for its small mark only (not for text): ahead, about even; behind is --danger. */
+  /* How a 1v1 stands: ahead (and "You won"), about even (its small mark only, too pale for text);
+     behind, or lost, is --danger. */
   --ahead: #15803d;
   --even: #b7791f;
   /* A blue fill under white text (a main button, `Button variant="primary"`, a count's badge,

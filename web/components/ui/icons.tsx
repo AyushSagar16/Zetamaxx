@@ -4,7 +4,7 @@
 type Props = { className?: string };
 
 /** The tick of a checkbox or a chosen menu item, on the checkbox's 18px grid. */
-export function CheckIcon({ className }: Props) {
+export function CheckIcon({ className, drawn }: Props & { /** The tick draws itself as it appears. */ drawn?: boolean }) {
   return (
     <svg
       width="18"
@@ -18,7 +18,7 @@ export function CheckIcon({ className }: Props) {
       aria-hidden="true"
       className={className}
     >
-      <path d="M4.75 9.5l2.75 2.75 5.75-6" />
+      <path d="M4.75 9.5l2.75 2.75 5.75-6" className={drawn ? "tick-draw" : undefined} />
     </svg>
   );
 }

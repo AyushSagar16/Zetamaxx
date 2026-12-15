@@ -13,6 +13,7 @@ import { Versus } from "@/components/Versus";
 import { ChallengeForm, FORM_WIDTH, FormHeading } from "@/components/views/NewChallengeView";
 import { NarrowPage } from "@/components/layout";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { CheckIcon as TickIcon } from "@/components/ui/icons";
 import { ApiError, errorMessage } from "@/lib/api";
 import { challengeLink, playerName, sides } from "@/lib/challenge";
 import type { SolvedProblem } from "@/lib/engine";
@@ -202,6 +203,32 @@ function Lobby({
   );
 }
 
+/** Asks for a rematch, or accepts the opponent's. Once asked it turns into a tinted note with a
+ *  tick. It is always as wide as its longest label, so nothing beside it moves. */
+function RematchButton({ asked, wanted, disabled, onAsk }: { asked: boolean; wanted: boolean; disabled: boolean; onAsk: () => void }) {
+  const label = asked ? "Requested" : wanted ? "Accept rematch" : "Rematch";
+  const [first] = useState(label); // the label eases in when it changes, not with the page
+  return (
+    <Button
+      variant="primary"
+      disabled={disabled || asked}
+      onClick={onAsk}
+      className={cn(asked && "border-transparent bg-accent/10 text-accent-ink hover:border-transparent hover:bg-accent/10 disabled:opacity-100 data-disabled:opacity-100")}
+      data-testid="rematch"
+    >
+      <span className="grid place-items-center *:[grid-area:1/1]">
+        <span className="invisible" aria-hidden="true">
+          Accept rematch
+        </span>
+        <span key={label} className={cn("inline-flex items-center gap-1.5", label !== first && "label-in")}>
+          {asked && <TickIcon drawn className="-ml-1" />}
+          {label}
+        </span>
+      </span>
+    </Button>
+  );
+}
+
 /** How it ended, and the way to another: a rematch starts as soon as both have asked for one. */
 function ChallengeResult({ challenge, played, act }: { challenge: Challenge; played: Played | null; act: (action: "rematch") => Promise<void> }) {
   const rematch = useMutation({ mutationFn: () => act("rematch") });
@@ -218,7 +245,10 @@ function ChallengeResult({ challenge, played, act }: { challenge: Challenge; pla
     <main className="mx-auto w-full max-w-content flex-1 px-4 pb-10">
       <section className="fade-in mx-auto mt-[10vh] w-full max-w-xl" aria-label="Results">
         <header className="text-center" aria-live="polite">
-          <h1 className="text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]" data-testid="challenge-result">
+          <h1
+            className={cn("text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]", final && mine !== theirs && (mine > theirs ? "text-ahead" : "text-danger"))}
+            data-testid="challenge-result"
+          >
             {title}
           </h1>
           <p className="mt-1 text-sm text-muted">
@@ -237,9 +267,13 @@ function ChallengeResult({ challenge, played, act }: { challenge: Challenge; pla
           }
           actions={
             <>
-              <Button variant="primary" disabled={!final || me!.rematch || rematch.isPending} onClick={() => rematch.mutate()} data-testid="rematch">
-                {me!.rematch ? "Rematch requested" : opponent!.rematch ? "Accept rematch" : "Rematch"}
-              </Button>
+              <RematchButton
+                // At once on the press; accepting starts the game instead, so there it stays as it is.
+                asked={me!.rematch || (rematch.isPending && !opponent!.rematch)}
+                wanted={opponent!.rematch}
+                disabled={!final || rematch.isPending}
+                onAsk={() => rematch.mutate()}
+              />
               <Link href={isSignedIn ? "/challenge" : "/"} className={buttonVariants({ variant: "secondary" })}>
                 {isSignedIn ? "New challenge" : "Play a game"}
               </Link>
