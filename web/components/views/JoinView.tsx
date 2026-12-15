@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/Avatar";
+import { NarrowPage } from "@/components/layout";
 import { Skeleton } from "@/components/Skeleton";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -24,16 +25,6 @@ import { cn } from "@/lib/utils";
  *  faint edge still reads as the larger at equal widths. */
 const JOIN = cn(buttonVariants({ variant: "primary", size: "md" }), "mx-px h-11 w-[calc(100%-2px)] rounded-card");
 
-/** The page's frame: one narrow column between the header and the footer, a little above the
- *  middle (more room is kept under it than over it): dead centre reads as too low. */
-function Frame({ children, busy = false }: { children: ReactNode; busy?: boolean }) {
-  return (
-    <main className="mx-auto flex w-full max-w-content flex-1 flex-col items-center justify-center px-4 pb-24 pt-8" aria-busy={busy || undefined}>
-      <div className="w-full max-w-sm">{children}</div>
-    </main>
-  );
-}
-
 /** One of the three figures across the top of the card. */
 function Figure({ value, label, children }: { value: string; label: string; children?: ReactNode }) {
   return (
@@ -50,7 +41,7 @@ function Figure({ value, label, children }: { value: string; label: string; chil
 /** Placeholder for the invite page, laid out like the page itself. */
 export function JoinSkeleton() {
   return (
-    <Frame busy>
+    <NarrowPage busy>
       <div className="flex flex-col items-center" aria-hidden="true">
         <Skeleton className="h-14 w-14 rounded-2xl" />
         <Skeleton className="mt-5 h-4 w-36" />
@@ -58,7 +49,7 @@ export function JoinSkeleton() {
       </div>
       <Skeleton className="mt-8 h-72 rounded-card" />
       <Skeleton className="mt-4 h-11" />
-    </Frame>
+    </NarrowPage>
   );
 }
 
@@ -100,7 +91,7 @@ export function JoinView() {
   if (invite.isError) {
     const missing = invite.error instanceof ApiError && invite.error.status === 404;
     return (
-      <Frame>
+      <NarrowPage>
         <div className="text-center">
           <h1 className="text-xl font-semibold tracking-tight">{missing ? "This invite link doesn't work" : "Couldn't load this invite"}</h1>
           <p className="mt-2 text-sm text-muted">
@@ -110,7 +101,7 @@ export function JoinView() {
             Play a game
           </Link>
         </div>
-      </Frame>
+      </NarrowPage>
     );
   }
 
@@ -120,7 +111,7 @@ export function JoinView() {
   const back = `redirect_url=${encodeURIComponent(`/join/${code}`)}`;
 
   return (
-    <Frame>
+    <NarrowPage>
       <div className="fade-in">
         <header className="flex flex-col items-center text-center">
           {/* The group's own mark: its initial on a tinted tile. Not its members' pictures, which
@@ -201,6 +192,6 @@ export function JoinView() {
           </p>
         )}
       </div>
-    </Frame>
+    </NarrowPage>
   );
 }

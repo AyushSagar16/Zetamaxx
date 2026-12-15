@@ -17,6 +17,16 @@ export function PageShell({ title, actions, children }: { title?: ReactNode; act
   );
 }
 
+/** A page that is one thing to read and act on (an invite, a challenge): one narrow column between the header and the footer, a little above the
+ *  middle (more room is kept under it than over it): dead centre reads as too low. */
+export function NarrowPage({ children, busy = false }: { children: ReactNode; busy?: boolean }) {
+  return (
+    <main className="mx-auto flex w-full max-w-content flex-1 flex-col items-center justify-center px-4 pb-24 pt-8" aria-busy={busy || undefined}>
+      <div className="w-full max-w-sm">{children}</div>
+    </main>
+  );
+}
+
 /** A card with a heading line: the title on the left and, on the right, `aside` (a control, a
  *  legend). A card with neither is just `Card` from components/ui/card. */
 export function TitledCard({ title, aside, children, className }: { title?: ReactNode; aside?: ReactNode; children: ReactNode; className?: string }) {

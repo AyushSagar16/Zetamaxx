@@ -7,6 +7,7 @@ import { api } from "@/lib/api";
 import { useMe } from "@/lib/hooks";
 import { isStandard, OP_LABELS, OP_SYMBOLS, OPS, type GameSettings, type Op } from "@/lib/settings";
 import type { Stats } from "@/lib/types";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardTitle } from "@/components/ui/card";
 import { CrownIcon } from "./BestBadge";
@@ -44,6 +45,23 @@ function problemsOf(op: Op, settings: GameSettings): ReactNode {
     <>
       {a.join("–")} <span className="text-muted">{OP_SYMBOLS[op]}</span> {b.join("–")}
     </>
+  );
+}
+
+/** The problems those settings make: each operation with its ranges. */
+export function ProblemsCard({ settings, className }: { settings: GameSettings; className?: string }) {
+  return (
+    <Card className={cn("sm:p-4", className)}>
+      <CardTitle className="mb-2">Problems</CardTitle>
+      <ul className="space-y-1.5 text-sm">
+        {OPS.map((op) => (
+          <li key={op} className={`flex justify-between gap-4 ${settings.ops[op] ? "" : "text-muted"}`}>
+            <span>{OP_LABELS[op]}</span>
+            <span className={op === "add" || op === "mul" ? "nums" : "text-muted"}>{problemsOf(op, settings)}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 
@@ -90,17 +108,7 @@ export function StartDetails({ settings, actions }: { settings: GameSettings; ac
 
       <div className="mt-6 flex justify-center gap-3">{actions}</div>
 
-      <Card className="mx-auto mt-8 w-full max-w-sm sm:p-4">
-        <CardTitle className="mb-2">Problems</CardTitle>
-        <ul className="space-y-1.5 text-sm">
-          {OPS.map((op) => (
-            <li key={op} className={`flex justify-between gap-4 ${settings.ops[op] ? "" : "text-muted"}`}>
-              <span>{OP_LABELS[op]}</span>
-              <span className={op === "add" || op === "mul" ? "nums" : "text-muted"}>{problemsOf(op, settings)}</span>
-            </li>
-          ))}
-        </ul>
-      </Card>
+      <ProblemsCard settings={settings} className="mx-auto mt-8 w-full max-w-sm" />
 
       {/* Its height is kept while the account loads, so the line arrives without moving anything. */}
       <p className="mt-4 min-h-5 text-center text-sm text-muted">
