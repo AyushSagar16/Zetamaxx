@@ -145,3 +145,52 @@ async def test_settings_are_checked(client, make_user):
     ada = await make_user("ada")
     bad = {**SHORT, "ops": dict.fromkeys(("add", "sub", "mul", "div"), False)}
     assert (await client.post("/api/challenges", json={"settings": bad}, headers=auth(ada))).status_code == 422
+
+
+async def play_round(client, clock, code, host, token, round=1):
+    clock.shift(timedelta(seconds=35))
+    await sync(client, code, host, score=5, done=True, round=round)
+    return await sync(client, code, token=token, score=6, done=True, round=round)
+
+
+async def ask(client, code, user=None, token=None):
+    return await client.post(f"/api/challenges/{code}/rematch", json={"token": token}, headers=headers(user))
+
+
+async def test_a_rematch_starts_once_both_ask(client, make_user, clock):
+    ada = await make_user("ada")
+    code = await create(client, ada)
+    token = (await accept(client, code)).json()["token"]
+    first = (await begin(client, code, ada)).json()
+    assert (await ask(client, code, ada)).json()["host"]["rematch"] is False  # not over yet
+    assert (await play_round(client, clock, code, ada, token))["phase"] == "finished"
+
+    assert (await ask(client, code)).status_code == 403  # an onlooker
+    assert (await ask(client, code, token=token)).json()["phase"] == "finished"
+    assert (await sync(client, code, ada))["guest"]["rematch"] is True
+
+    again = (await ask(client, code, ada)).json()
+    assert (again["phase"], again["round"], again["starts_in_ms"]) == ("playing", 2, 4000)
+    assert again["settings"] == SHORT and again["seed"] != first["seed"]
+    assert (again["host"]["score"], again["guest"]["score"], again["guest"]["rematch"]) == (0, 0, False)
+
+    # A call left over from the first game does not count in the second.
+    clock.shift(timedelta(seconds=5))
+    late = await sync(client, code, ada, score=5, done=True, round=1)
+    assert (late["host"]["score"], late["phase"]) == (0, "playing")
+    assert (await play_round(client, clock, code, ada, token, round=2))["phase"] == "finished"
+
+
+async def test_a_rematch_does_not_start_without_someone_who_left(client, make_user, clock):
+    ada = await make_user("ada")
+    code = await create(client, ada)
+    token = (await accept(client, code)).json()["token"]
+    await begin(client, code, ada)
+    await play_round(client, clock, code, ada, token)
+    await ask(client, code, token=token)
+    clock.shift(timedelta(seconds=11))
+    waiting = (await ask(client, code, ada)).json()
+    assert (waiting["phase"], waiting["host"]["rematch"], waiting["guest"]["rematch"]) == ("finished", True, False)
+    # Back on the page, they can ask again; by then the host has been calling all along.
+    await sync(client, code, ada)
+    assert (await ask(client, code, token=token)).json()["round"] == 2

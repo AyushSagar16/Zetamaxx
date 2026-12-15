@@ -45,8 +45,12 @@ class ChallengeIn(BaseModel):
     settings: GameSettings
 
 
-class SyncIn(BaseModel):
+class TokenIn(BaseModel):
     token: str | None = Field(None, max_length=64)
+
+
+class SyncIn(TokenIn):
+    round: int = 1  # the game the score is from: a late call must not count in the rematch
     score: int = Field(0, ge=0, le=MAX_PROBLEMS)
     done: bool = False  # the sender's clock has run out: this is their last score
 
@@ -55,6 +59,7 @@ class PlayerOut(BaseModel):
     user: UserBrief | None  # null for someone playing without an account
     score: int
     here: bool  # whether their page is open now
+    rematch: bool  # whether they have asked to play again
 
 
 class ChallengeOut(BaseModel):
@@ -63,6 +68,7 @@ class ChallengeOut(BaseModel):
     # open: nobody has accepted; ready: waiting for the host to start; playing: from the start of
     # the countdown until both last scores are in; finished: the scores are final.
     phase: Literal["open", "ready", "playing", "finished"]
+    round: int  # 1, and one more with each rematch
     role: Role | None  # which player is asking; null for anyone else
     host: PlayerOut
     guest: PlayerOut | None
@@ -97,14 +103,20 @@ def _role(challenge: Challenge, user: User | None, token: str | None) -> Role | 
     return None
 
 
+def _here(challenge: Challenge, side: Role, now: datetime) -> bool:
+    seen_at = getattr(challenge, f"{side}_seen_at")
+    return seen_at is not None and now - seen_at < AWAY_AFTER
+
+
 def _out(challenge: Challenge, role: Role | None, viewer: User | None) -> dict:
     now = utcnow()
 
-    def player(user: User | None, score: int, seen_at: datetime | None) -> PlayerOut:
+    def player(user: User | None, side: Role) -> PlayerOut:
         return PlayerOut(
             user=UserBrief.of(user, sees_names(viewer)) if user else None,
-            score=score,
-            here=seen_at is not None and now - seen_at < AWAY_AFTER,
+            score=getattr(challenge, f"{side}_score"),
+            here=_here(challenge, side, now),
+            rematch=getattr(challenge, f"{side}_rematch"),
         )
 
     starts_at = challenge.starts_at
@@ -112,11 +124,10 @@ def _out(challenge: Challenge, role: Role | None, viewer: User | None) -> dict:
         "code": challenge.code,
         "settings": challenge.settings,
         "phase": _phase(challenge, now),
+        "round": challenge.round,
         "role": role,
-        "host": player(challenge.host, challenge.host_score, challenge.host_seen_at),
-        "guest": player(challenge.guest, challenge.guest_score, challenge.guest_seen_at)
-        if challenge.guest_token
-        else None,
+        "host": player(challenge.host, "host"),
+        "guest": player(challenge.guest, "guest") if challenge.guest_token else None,
         "seed": challenge.seed if role else None,
         "starts_in_ms": round((starts_at - now).total_seconds() * 1000) if starts_at else None,
     }
@@ -194,6 +205,50 @@ async def start_challenge(code: str, user: User = Depends(require_user), session
     return _out(await _load(session, code), "host", user)
 
 
+@router.post("/{code}/rematch", response_model=ChallengeOut)
+async def rematch(
+    code: str,
+    body: TokenIn,
+    user: User | None = Depends(optional_user),
+    session: AsyncSession = Depends(get_session),
+):
+    """Asks for another game with the same opponent and settings. It starts, with new problems,
+    as soon as both have asked."""
+    challenge = await _load(session, code)
+    role = _role(challenge, user, body.token)
+    if role is None:
+        raise forbidden("Only the two players can ask for a rematch")
+    now = utcnow()
+    if _phase(challenge, now) != "finished":
+        # Already under way (a second press), or not over yet.
+        return _out(challenge, role, user)
+    other: Role = "guest" if role == "host" else "host"
+    this_round = (Challenge.id == challenge.id, Challenge.round == challenge.round)
+    asked = {f"{role}_rematch": True}
+    if not _here(challenge, other, now):
+        asked[f"{other}_rematch"] = False  # they asked and then left: they are asked again
+    await session.execute(update(Challenge).where(*this_round).values(asked))
+    # Both have asked: of two presses at the same moment, one starts it.
+    await session.execute(
+        update(Challenge)
+        .where(*this_round, Challenge.host_rematch.is_(True), Challenge.guest_rematch.is_(True))
+        .values(
+            round=Challenge.round + 1,
+            seed=secrets.randbits(32),
+            starts_at=now + COUNTDOWN,
+            expires_at=now + LIFETIME,
+            host_score=0,
+            host_done=False,
+            host_rematch=False,
+            guest_score=0,
+            guest_done=False,
+            guest_rematch=False,
+        )
+    )
+    await session.commit()
+    return _out(await _load(session, code), role, user)
+
+
 @router.post("/{code}/sync", response_model=ChallengeOut)
 async def sync_challenge(
     code: str,
@@ -215,7 +270,7 @@ async def sync_challenge(
         setattr(challenge, f"{role}_seen_at", now)
         changed = True
     counting = challenge.starts_at is not None and challenge.starts_at <= now and _phase(challenge, now) == "playing"
-    if counting and not getattr(challenge, f"{role}_done"):
+    if counting and body.round == challenge.round and not getattr(challenge, f"{role}_done"):
         # A score only rises: a page reloaded in the middle of a game starts by reporting 0.
         if body.score > getattr(challenge, f"{role}_score"):
             setattr(challenge, f"{role}_score", body.score)
