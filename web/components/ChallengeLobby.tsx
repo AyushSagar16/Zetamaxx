@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 
 function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section className="mt-10">
+    <section className="pt-8">
       <div className="flex h-5 items-center justify-between">
         <h2 className="text-sm text-muted">{title}</h2>
         {aside}
@@ -25,7 +25,7 @@ function Section({ title, aside, children }: { title: string; aside?: ReactNode;
   );
 }
 
-const GAME_ROW = "flex h-10 items-center justify-between gap-4";
+const GAME_ROW = "flex h-9 items-center justify-between gap-4";
 
 /** One seat. With nobody in it, a dashed circle stands where the picture will be. */
 function PlayerRow({ player, mine, status }: { player: ChallengePlayer | null; mine: boolean; status: string }) {

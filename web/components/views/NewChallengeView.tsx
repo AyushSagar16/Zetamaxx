@@ -3,6 +3,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { ACTION_BODY, ActionBar } from "@/components/ActionBar";
 import { ChallengeSettings } from "@/components/ChallengeSettings";
 import { NarrowPage } from "@/components/layout";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import { saveToken } from "@/lib/challenge";
 import { readChallengeSettings, saveChallengeSettings } from "@/lib/prefs";
 import { STANDARD, cloneSettings, isStandard, validateSettings, type GameSettings } from "@/lib/settings";
 import type { Challenge } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 /** As wide as an operation's name and both its ranges need on one line, and no wider. */
 export const FORM_WIDTH = "max-w-md";
@@ -48,6 +50,7 @@ export function ChallengeForm({
       return onSave(draft);
     },
   });
+  const trouble = problem ?? (save.isError ? errorMessage(save.error) : null);
   return (
     <form
       onSubmit={(event) => {
@@ -55,31 +58,37 @@ export function ChallengeForm({
         if (!problem && !save.isPending) save.mutate();
       }}
     >
-      <div className="mt-10">
+      <div className={cn("pt-10", ACTION_BODY)}>
         <ChallengeSettings settings={draft} onChange={setDraft} />
       </div>
-      <div className="mt-8 flex gap-3">
-        <Button type="submit" variant="primary" className="h-11 flex-1" disabled={!!problem || save.isPending}>
-          {save.isPending ? busy : action}
-        </Button>
-        {onCancel && (
-          <Button className="h-11" onClick={onCancel}>
-            Cancel
+      <ActionBar
+        note={
+          // What is wrong, or the way back to the standard settings.
+          (trouble || !isStandard(draft)) && (
+            <div className="flex items-center justify-between gap-4">
+              <p role="alert" className="text-danger">
+                {trouble}
+              </p>
+              {!isStandard(draft) && (
+                <Button variant="link" className="h-5 shrink-0 px-0" onClick={() => setDraft(cloneSettings(STANDARD))}>
+                  Reset
+                </Button>
+              )}
+            </div>
+          )
+        }
+      >
+        <div className="flex gap-3">
+          <Button type="submit" variant="primary" className="h-11 flex-1" disabled={!!problem || save.isPending}>
+            {save.isPending ? busy : action}
           </Button>
-        )}
-      </div>
-      {/* One line, always there even when empty, so nothing moves when it is needed: what is
-          wrong, or the way back to the standard settings. */}
-      <div className="mt-3 flex min-h-8 items-center justify-between gap-4 text-sm">
-        <p role="alert" className="text-danger">
-          {problem ?? (save.isError ? errorMessage(save.error) : null)}
-        </p>
-        {!isStandard(draft) && (
-          <Button variant="link" size="sm" className="shrink-0 px-0" onClick={() => setDraft(cloneSettings(STANDARD))}>
-            Reset
-          </Button>
-        )}
-      </div>
+          {onCancel && (
+            <Button className="h-11" onClick={onCancel}>
+              Cancel
+            </Button>
+          )}
+        </div>
+      </ActionBar>
     </form>
   );
 }

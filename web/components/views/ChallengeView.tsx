@@ -4,6 +4,7 @@ import { useMutation } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ACTION_BODY, ActionBar } from "@/components/ActionBar";
 import { ChallengeMatch } from "@/components/ChallengeMatch";
 import { GameList, LobbyListsSkeleton, PlayersList } from "@/components/ChallengeLobby";
 import { CheckIcon } from "@/components/FriendButton";
@@ -22,7 +23,7 @@ import type { Challenge } from "@/lib/types";
 import { useChallenge } from "@/lib/useChallenge";
 import { cn } from "@/lib/utils";
 
-/** The page's one action, under its heading: the same place and size whatever it is. */
+/** The page's one action: the same place (`ActionBar`) and size whatever it is. */
 const ACTION = "h-11 w-full";
 const LINK = "text-accent-ink underline-offset-4 hover:underline";
 
@@ -33,8 +34,12 @@ export function ChallengeSkeleton() {
       <div aria-hidden="true">
         <Skeleton className="h-7 w-72 max-w-full sm:h-8" />
         <Skeleton className="mt-2 h-5 w-64 max-w-full" />
-        <Skeleton className="mt-6 h-11" />
-        <LobbyListsSkeleton />
+        <div className={ACTION_BODY}>
+          <LobbyListsSkeleton />
+        </div>
+        <ActionBar>
+          <Skeleton className="h-11" />
+        </ActionBar>
       </div>
     </NarrowPage>
   );
@@ -59,7 +64,7 @@ function Notice({ title, children }: { title: string; children: ReactNode }) {
 }
 
 /** The button that copies the link. The link itself is not shown, unless the browser keeps the
- *  clipboard from the page: then it is written out under the button, to be copied by hand. */
+ *  clipboard from the page: then it is written out beside the button, to be copied by hand. */
 function CopyLink({ link }: { link: string }) {
   const [state, setState] = useState<"idle" | "copied" | "blocked">("idle");
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -74,7 +79,16 @@ function CopyLink({ link }: { link: string }) {
     }
   };
   return (
-    <>
+    <ActionBar
+      note={
+        state === "blocked" && (
+          <p className="text-muted">
+            Your browser blocked copying. Here is the link:
+            <span className="mt-1 block select-all text-text [overflow-wrap:anywhere]">{link}</span>
+          </p>
+        )
+      }
+    >
       <Button variant="primary" className={ACTION} onClick={copy} data-testid="copy-link">
         {state === "copied" && <CheckIcon />}
         {state === "copied" ? "Link copied" : "Copy link"}
@@ -82,13 +96,7 @@ function CopyLink({ link }: { link: string }) {
       <span role="status" className="sr-only">
         {state === "copied" ? "Challenge link copied" : ""}
       </span>
-      {state === "blocked" && (
-        <p className="mt-3 text-sm text-muted">
-          Your browser blocked copying. Here is the link:
-          <span className="mt-1 block select-all text-text [overflow-wrap:anywhere]">{link}</span>
-        </p>
-      )}
-    </>
+    </ActionBar>
   );
 }
 
@@ -122,7 +130,7 @@ function NamedTitle({ name, children }: { name: string; children: string }) {
 
 /** Everything before the game: the link for the host to send, the challenge for whoever opens
  *  it, and the wait for the host once it is accepted. One layout for all of them: a heading,
- *  the one thing to do, who is playing and what. */
+ *  who is playing and what, and the one thing to do. */
 function Lobby({
   challenge,
   act,
@@ -149,7 +157,7 @@ function Lobby({
     line = "Whoever accepts first plays you.";
   } else if (role === "host") {
     title = <NamedTitle name={nameInText(opponent!, true)}>accepted</NamedTitle>;
-    line = opponent!.here ? "Start whenever you're ready." : `${nameInText(opponent!, true)} may have closed the page. If you start now, they could miss it.`;
+    line = opponent!.here ? "Start whenever you're ready." : "They may have closed the page and could miss the start.";
   } else if (role === "guest") {
     title = "You're in";
     line = "Right answers count without pressing Enter.";
@@ -162,52 +170,60 @@ function Lobby({
           <FormHeading title={title}>{line}</FormHeading>
         </div>
 
-        <div className="mt-6">
-          {role === "host" && phase === "open" && <CopyLink link={challengeLink(window.location.origin, code)} />}
-          {role === "host" && phase === "ready" && <StartButton starting={action.isPending} onStart={() => action.mutate("start")} />}
-          {role === "guest" && (
-            // Where the button was, and its size, so accepting moves nothing.
-            <p className="flex h-11 items-center justify-center rounded-lg bg-accent/10 px-4 text-sm font-medium text-accent-ink">
-              <span className="truncate">Waiting for {nameInText(host)} to start…</span>
-            </p>
-          )}
-          {role === null && (
-            <Button variant="primary" className={ACTION} disabled={action.isPending} onClick={() => action.mutate("accept")} data-testid="accept-challenge">
-              {action.isPending ? "Accepting…" : "Accept challenge"}
-            </Button>
-          )}
-          {action.isError && (
-            <p role="alert" className="mt-3 text-sm text-danger">
-              {errorMessage(action.error)}
-            </p>
-          )}
+        <div className={ACTION_BODY}>
+          <PlayersList
+            challenge={challenge}
+            aside={
+              role === null &&
+              !isSignedIn && (
+                <p className="text-sm text-muted">
+                  Playing as a guest ·{" "}
+                  <Link href={`/sign-in?redirect_url=${encodeURIComponent(`/challenge/${code}`)}`} className={LINK}>
+                    Sign in
+                  </Link>
+                </p>
+              )
+            }
+          />
+          <GameList
+            settings={settings}
+            aside={
+              role === "host" &&
+              phase === "open" && (
+                <Button variant="link" className="h-5 px-0" onClick={onEdit}>
+                  Change settings
+                </Button>
+              )
+            }
+          />
         </div>
 
-        <PlayersList
-          challenge={challenge}
-          aside={
-            role === null &&
-            !isSignedIn && (
-              <p className="text-sm text-muted">
-                Playing as a guest ·{" "}
-                <Link href={`/sign-in?redirect_url=${encodeURIComponent(`/challenge/${code}`)}`} className={LINK}>
-                  Sign in
-                </Link>
+        {role === "host" && phase === "open" ? (
+          <CopyLink link={challengeLink(window.location.origin, code)} />
+        ) : (
+          <ActionBar
+            note={
+              action.isError && (
+                <p role="alert" className="text-danger">
+                  {errorMessage(action.error)}
+                </p>
+              )
+            }
+          >
+            {role === "host" && <StartButton starting={action.isPending} onStart={() => action.mutate("start")} />}
+            {role === "guest" && (
+              // Where the button was, and its size, so accepting moves nothing.
+              <p className="flex h-11 items-center justify-center rounded-lg bg-accent/10 px-4 text-sm font-medium text-accent-ink">
+                <span className="truncate">Waiting for {nameInText(host)} to start…</span>
               </p>
-            )
-          }
-        />
-        <GameList
-          settings={settings}
-          aside={
-            role === "host" &&
-            phase === "open" && (
-              <Button variant="link" className="h-5 px-0" onClick={onEdit}>
-                Change settings
+            )}
+            {role === null && (
+              <Button variant="primary" className={ACTION} disabled={action.isPending} onClick={() => action.mutate("accept")} data-testid="accept-challenge">
+                {action.isPending ? "Accepting…" : "Accept challenge"}
               </Button>
-            )
-          }
-        />
+            )}
+          </ActionBar>
+        )}
       </div>
     </NarrowPage>
   );

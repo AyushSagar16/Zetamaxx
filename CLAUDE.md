@@ -306,8 +306,15 @@ holds its invite link, who is shown a preview (below).
 - Neither page puts its settings in a card: they lie on the page (`ChallengeSettings.tsx`), the
   time picked from a row of large numbers and each operation on a line with its ranges, every
   line running from the column's left edge to its right. The lobby has the same
-  column and lines (`ChallengeLobby.tsx`), in every state and for both players: a heading, the one
-  action under it, "Players" and "Game".
+  column and lines (`ChallengeLobby.tsx`), in every state and for both players: a heading,
+  "Players", "Game" and the one action.
+- **The one button is in the same place on all of them** (`components/ActionBar.tsx`): "Create
+  challenge link", "Copy link", "Accept challenge" and "Start the game" are each under the last
+  press. On a phone it is a bar held at the foot of the window, and anything said about it (an
+  error, "Reset", a link the browser would not copy) goes over the button. From `sm` up it
+  follows the page's content, which is given one height (`ACTION_BODY`) and a one-line heading, so
+  a change to either page's lines must keep to that height. While it is up `<html>` carries
+  `data-action-bar`, which lets the footer scroll clear of it.
 - The lobby, the game and the result are all `/challenge/{code}`, so a reload at any point comes
   back to the same place, and mid-game to the same problem. The clock never stops for it.
 - The host can change the settings until someone accepts, under the same link (`PATCH`, edited on
