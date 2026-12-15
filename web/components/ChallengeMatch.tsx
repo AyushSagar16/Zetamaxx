@@ -22,7 +22,7 @@ const STANDINGS: Record<Standing, { label: string; colour: string; shape: string
 function StandingMark({ mine, theirs }: { mine: number; theirs: number }) {
   const { label, colour, shape } = STANDINGS[standing(mine, theirs)];
   return (
-    <span title={label} className={cn("shrink-0 transition-colors duration-150", colour)} data-testid="standing">
+    <span title={label} className={cn("flex shrink-0 transition-colors duration-150", colour)} data-testid="standing">
       <svg width="10" height="10" viewBox="0 0 12 12" fill="currentColor" stroke="currentColor" strokeWidth="1" strokeLinejoin="round" aria-hidden="true">
         <path d={shape} />
       </svg>
@@ -144,9 +144,8 @@ export function ChallengeMatch({ seed, settings: latest, startAt, savedScore, op
               {hideScore ? "Hidden" : `Score ${view.score}`}
             </span>
           </HideToggle>
-          <span aria-hidden="true">·</span>
-          {/* The opponent, beside the player's own score. Hiding the score hides theirs as well; the mark stays. */}
-          <span className="flex min-w-0 items-center gap-1.5" data-testid="opponent">
+          {/* The opponent, beside the player's own score, with the mark as the dot between them. Hiding the score hides theirs as well; the mark stays. */}
+          <span className="flex min-w-0 items-center gap-2" data-testid="opponent">
             <StandingMark mine={view.score} theirs={opponent.score} />
             <span className="max-w-40 truncate">{playerName(opponent)}</span>
             {!hideScore && <span className="min-w-[2ch]">{opponent.score}</span>}
