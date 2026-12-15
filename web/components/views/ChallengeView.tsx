@@ -38,6 +38,9 @@ export function ChallengeSkeleton() {
   );
 }
 
+/** A player's own game as their page counted it, once its clock has run out. */
+type Played = { score: number; problems: SolvedProblem[] };
+
 /** A challenge that cannot be played: why not, and somewhere to go. */
 function Notice({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -99,7 +102,7 @@ function Lobby({ challenge, act, refresh }: { challenge: Challenge; act: (action
           )}
           {role === null && (
             <>
-              <Button variant="primary" autoFocus className={ACTION} disabled={action.isPending} onClick={() => action.mutate("accept")} data-testid="accept-challenge">
+              <Button variant="primary" className={ACTION} disabled={action.isPending} onClick={() => action.mutate("accept")} data-testid="accept-challenge">
                 {action.isPending ? "Accepting…" : "Accept challenge"}
               </Button>
               {!isSignedIn && (
@@ -124,8 +127,8 @@ function Lobby({ challenge, act, refresh }: { challenge: Challenge; act: (action
         <p className="mt-4 text-center text-xs leading-5 text-muted">
           {role === "host" && phase === "open" ? (
             <>
-              Keep this page open: you start the game once they accept.{" "}
-              <Link href="/challenge" className={LINK}>
+              Keep this page open: you start the game once they accept.
+              <Link href="/challenge" className={cn(LINK, "mx-auto mt-1 block w-fit")}>
                 Change settings
               </Link>
             </>
@@ -138,12 +141,12 @@ function Lobby({ challenge, act, refresh }: { challenge: Challenge; act: (action
   );
 }
 
-function ChallengeResult({ challenge, problems }: { challenge: Challenge; problems: SolvedProblem[] }) {
+function ChallengeResult({ challenge, played }: { challenge: Challenge; played: Played | null }) {
   const { isSignedIn } = useMe();
   const { me, opponent } = sides(challenge);
   const name = playerName(opponent!);
   // The page's own count until the server has it.
-  const mine = Math.max(me!.score, problems.length);
+  const mine = Math.max(me!.score, played?.score ?? 0);
   const theirs = opponent!.score;
   const final = challenge.phase === "finished";
   const by = Math.abs(mine - theirs);
@@ -161,7 +164,7 @@ function ChallengeResult({ challenge, problems }: { challenge: Challenge; proble
         </header>
         <Versus me={me} opponent={opponent} scores={{ mine, theirs }} className="mx-auto mb-4 mt-8 max-w-sm" />
         <ResultsDetails
-          problems={problems}
+          problems={played?.problems ?? []}
           status={<span>1v1 games aren&apos;t saved to your match history.</span>}
           actions={
             <Link href={isSignedIn ? "/challenge" : "/"} className={buttonVariants({ variant: "primary" })}>
@@ -177,7 +180,7 @@ function ChallengeResult({ challenge, problems }: { challenge: Challenge; proble
 function ChallengePage({ code }: { code: string }) {
   const { challenge, error, startAt, report, act, refresh } = useChallenge(code);
   // This player's own game, once its clock has run out here.
-  const [played, setPlayed] = useState<SolvedProblem[] | null>(null);
+  const [played, setPlayed] = useState<Played | null>(null);
 
   // The host is likely in another tab, sending the link: the tab's title tells them.
   const accepted = challenge?.phase === "ready" && challenge.role === "host";
@@ -210,14 +213,14 @@ function ChallengePage({ code }: { code: string }) {
         savedScore={me!.score}
         opponent={opponent!}
         onScore={report}
-        onFinish={(problems) => {
-          setPlayed(problems);
-          report(problems.length, true);
+        onFinish={(score, problems) => {
+          setPlayed({ score, problems });
+          report(score, true);
         }}
       />
     );
   }
-  return <ChallengeResult challenge={challenge} problems={played ?? []} />;
+  return <ChallengeResult challenge={challenge} played={played} />;
 }
 
 /** What a challenge's link opens, for both players and from start to finish: the lobby, the game

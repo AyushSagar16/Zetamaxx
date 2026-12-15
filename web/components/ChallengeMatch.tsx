@@ -40,7 +40,8 @@ type Props = {
   savedScore: number;
   opponent: ChallengePlayer;
   onScore: (score: number) => void;
-  onFinish: (problems: SolvedProblem[]) => void;
+  /** `problems` are those solved on this page: after a reload, only the ones since. */
+  onFinish: (score: number, problems: SolvedProblem[]) => void;
 };
 
 /** A 1v1 while it is played, from the countdown to the last second. The screen is the ordinary
@@ -71,7 +72,7 @@ export function ChallengeMatch({ seed, settings: latest, startAt, savedScore, op
       if (countdown === 0 && !engineRef.current) {
         const engine = new GameEngine(seed, settings, startAt);
         // Back on the problem the player had reached, when the page was reloaded.
-        for (let i = 0; i < first.current.savedScore; i++) engine.submit(String(engine.current.answer), startAt);
+        for (let i = 0; i < first.current.savedScore; i++) engine.submit(String(engine.current.answer), now);
         engineRef.current = engine;
         setView({ display: engine.current.display, score: engine.score });
       }
@@ -82,7 +83,7 @@ export function ChallengeMatch({ seed, settings: latest, startAt, savedScore, op
     frame = requestAnimationFrame(tick);
     // A timeout, not the frames, ends the game: they pause while the tab is out of sight.
     const end = setTimeout(
-      () => first.current.onFinish(engineRef.current?.solved ?? []),
+      () => first.current.onFinish(engineRef.current?.score ?? 0, engineRef.current?.solved.slice(first.current.savedScore) ?? []),
       startAt + settings.duration * 1000 - performance.now(),
     );
     return () => {
@@ -144,7 +145,7 @@ export function ChallengeMatch({ seed, settings: latest, startAt, savedScore, op
           <span className="flex min-w-0 items-center gap-1.5" data-testid="opponent">
             <StandingMark mine={view.score} theirs={opponent.score} />
             <span className="max-w-40 truncate">{playerName(opponent)}</span>
-            {!hideScore && <span className="min-w-[2ch] text-right">{opponent.score}</span>}
+            {!hideScore && <span className="min-w-[2ch]">{opponent.score}</span>}
           </span>
           <HideToggle name="timer" hidden={hideTimer} onToggle={() => toggled(saveHideTimer, !hideTimer)} end>
             <span aria-label={hideTimer ? undefined : "Seconds left"} data-testid="timer">

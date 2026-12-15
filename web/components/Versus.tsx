@@ -34,12 +34,13 @@ export function Versus({
   scores?: { mine: number; theirs: number };
   className?: string;
 }) {
-  const note = !opponent || scores ? undefined : opponent.here || !isPlayer ? `@${opponent.user?.username ?? "guest"}` : "Not on this page";
+  // Between two players waiting to start: whether each is there to play.
+  const waiting = isPlayer && !scores;
   return (
     <div className={cn("grid grid-cols-[1fr_auto_1fr] gap-3", className)}>
-      <Seat player={isPlayer ? me : null} name="You" note={isPlayer && me && !scores ? "Ready" : undefined} score={scores?.mine} />
+      <Seat player={isPlayer ? me : null} name="You" note={waiting ? "Ready" : undefined} score={scores?.mine} />
       <span className="pt-4.5 text-sm text-muted">vs</span>
-      <Seat player={opponent} name={opponent ? playerName(opponent) : "Waiting…"} note={note} score={scores?.theirs} />
+      <Seat player={opponent} name={opponent ? playerName(opponent) : "Waiting…"} note={waiting && opponent ? (opponent.here ? "Ready" : "Not on this page") : undefined} score={scores?.theirs} />
     </div>
   );
 }
