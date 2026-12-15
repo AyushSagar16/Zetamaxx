@@ -20,9 +20,27 @@ export function PageShell({ title, actions, children }: { title?: ReactNode; act
 
 /** A page that is one thing to read and act on (an invite, a challenge): one narrow column between the header and the footer, a little above the
  *  middle (more room is kept under it than over it): dead centre reads as too low. */
-export function NarrowPage({ children, busy = false, className }: { children: ReactNode; busy?: boolean; className?: string }) {
+export function NarrowPage({
+  children,
+  busy = false,
+  fromTop = false,
+  className,
+}: {
+  children: ReactNode;
+  busy?: boolean;
+  /** Set down from the header by a share of the window instead of centred, so that the start of the
+   *  column stays put whatever its length. */
+  fromTop?: boolean;
+  className?: string;
+}) {
   return (
-    <main className="mx-auto flex w-full max-w-content flex-1 flex-col items-center justify-center px-4 pb-24 pt-8 [@media(max-height:900px)]:pb-12" aria-busy={busy || undefined}>
+    <main
+      className={cn(
+        "mx-auto flex w-full max-w-content flex-1 flex-col items-center px-4",
+        fromTop ? "pb-10 pt-[clamp(2rem,6vh,6rem)]" : "justify-center pb-24 pt-8 [@media(max-height:900px)]:pb-12",
+      )}
+      aria-busy={busy || undefined}
+    >
       <div className={cn("w-full max-w-sm", className)}>{children}</div>
     </main>
   );

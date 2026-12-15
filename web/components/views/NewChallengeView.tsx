@@ -15,10 +15,10 @@ import type { Challenge } from "@/lib/types";
 /** As wide as an operation's name and both its ranges need on one line, and no wider. */
 export const FORM_WIDTH = "max-w-md";
 
-export function FormHeading({ title, children }: { title: string; children: ReactNode }) {
+export function FormHeading({ title, children }: { title: ReactNode; children: ReactNode }) {
   return (
     <header>
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
+      <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{title}</h1>
       <p className="mt-2 text-sm text-muted">{children}</p>
     </header>
   );
@@ -98,8 +98,8 @@ export function NewChallengeView() {
     () => false,
   );
   return (
-    <NarrowPage className={FORM_WIDTH}>
-      <FormHeading title="Start a 1v1">Same problems, same time. Whoever solves more wins.</FormHeading>
+    <NarrowPage fromTop className={FORM_WIDTH}>
+      <FormHeading title="Start a 1v1">Same problems, same time. Most solved wins.</FormHeading>
       <div key={String(inBrowser)} className={inBrowser ? "appear" : "invisible"}>
         <ChallengeForm
           initial={inBrowser ? readChallengeSettings() : STANDARD}

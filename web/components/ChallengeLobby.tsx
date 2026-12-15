@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Avatar } from "@/components/Avatar";
+import { Skeleton } from "@/components/Skeleton";
 import { problemsOf } from "@/components/StartScreen";
 import { pictured, playerName } from "@/lib/challenge";
 import { OPS, OP_LABELS, type GameSettings } from "@/lib/settings";
@@ -24,6 +25,8 @@ function Section({ title, aside, children }: { title: string; aside?: ReactNode;
   );
 }
 
+const GAME_ROW = "flex h-10 items-center justify-between gap-4";
+
 /** One seat. With nobody in it, a dashed circle stands where the picture will be. */
 function PlayerRow({ player, mine, status }: { player: ChallengePlayer | null; mine: boolean; status: string }) {
   return (
@@ -40,10 +43,10 @@ function PlayerRow({ player, mine, status }: { player: ChallengePlayer | null; m
 }
 
 /** Both players, the challenger first, whoever is looking. */
-export function PlayersList({ challenge: { role, host, guest } }: { challenge: Challenge }) {
+export function PlayersList({ challenge: { role, host, guest }, aside }: { challenge: Challenge; aside?: ReactNode }) {
   const status = (player: ChallengePlayer) => (player.here ? "Ready" : "Not on this page");
   return (
-    <Section title="Players">
+    <Section title="Players" aside={aside}>
       <PlayerRow player={host} mine={role === "host"} status={role === "host" ? "Ready" : status(host)} />
       {guest ? (
         <PlayerRow player={guest} mine={role === "guest"} status={role === "guest" ? "Ready" : status(guest)} />
@@ -56,19 +59,44 @@ export function PlayersList({ challenge: { role, host, guest } }: { challenge: C
 
 /** The game they will play: its length and the operations that are on. */
 export function GameList({ settings, aside }: { settings: GameSettings; aside?: ReactNode }) {
-  const row = "flex h-10 items-center justify-between gap-4";
   return (
     <Section title="Game" aside={aside}>
-      <li className={row}>
+      <li className={GAME_ROW}>
         <span className="font-medium">Time</span>
         <span className="nums">{settings.duration} seconds</span>
       </li>
       {OPS.filter((op) => settings.ops[op]).map((op) => (
-        <li key={op} className={row}>
+        <li key={op} className={GAME_ROW}>
           <span className="font-medium">{OP_LABELS[op]}</span>
           <span className={op === "add" || op === "mul" ? "nums" : "text-muted"}>{problemsOf(op, settings)}</span>
         </li>
       ))}
     </Section>
+  );
+}
+
+/** Both lists before the challenge is known: the same headings, rules and line heights, with all
+ *  four operations, as most games have. */
+export function LobbyListsSkeleton() {
+  return (
+    <>
+      <Section title="Players">
+        {[0, 1].map((i) => (
+          <li key={i} className="flex h-15 items-center gap-3">
+            <Skeleton className="size-9 rounded-full" />
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="ml-auto h-4 w-14" />
+          </li>
+        ))}
+      </Section>
+      <Section title="Game">
+        {Array.from({ length: 1 + OPS.length }, (_, i) => (
+          <li key={i} className={GAME_ROW}>
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-4 w-32" />
+          </li>
+        ))}
+      </Section>
+    </>
   );
 }

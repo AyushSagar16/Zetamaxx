@@ -300,7 +300,9 @@ holds its invite link, who is shown a preview (below).
   fill in the opponent, and nobody is notified: the host sends the link themselves. The first
   to accept, signed in or not, has the seat; then the host starts the game.
 - `/challenge` does not wait for Clerk: its form is laid out, unseen, from the first paint, so nothing
-  moves as it loads.
+  moves as it loads. The lobby's placeholder (`ChallengeSkeleton`) is made of the lobby's own lines.
+  Both pages hang from the top (`NarrowPage fromTop`) rather than centre, and the lobby's heading and
+  the line under it fit one line each on a phone: keep it so, or the content jumps as it arrives.
 - Neither page puts its settings in a card: they lie on the page (`ChallengeSettings.tsx`), the
   time picked from a row of large numbers and each operation on a line with its ranges, every
   line running from the column's left edge to its right. The lobby has the same

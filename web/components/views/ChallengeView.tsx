@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ChallengeMatch } from "@/components/ChallengeMatch";
-import { GameList, PlayersList } from "@/components/ChallengeLobby";
+import { GameList, LobbyListsSkeleton, PlayersList } from "@/components/ChallengeLobby";
 import { CheckIcon } from "@/components/FriendButton";
 import { ResultsDetails } from "@/components/Results";
 import { Skeleton } from "@/components/Skeleton";
@@ -26,17 +26,15 @@ import { cn } from "@/lib/utils";
 const ACTION = "h-11 w-full";
 const LINK = "text-accent-ink underline-offset-4 hover:underline";
 
+/** The lobby's own lines with bars where the words will be, so that nothing moves when they come. */
 export function ChallengeSkeleton() {
   return (
-    <NarrowPage busy className={FORM_WIDTH}>
+    <NarrowPage fromTop busy className={FORM_WIDTH}>
       <div aria-hidden="true">
-        <Skeleton className="h-8 w-72 max-w-full" />
-        <Skeleton className="mt-2 h-5 w-56" />
+        <Skeleton className="h-7 w-72 max-w-full sm:h-8" />
+        <Skeleton className="mt-2 h-5 w-64 max-w-full" />
         <Skeleton className="mt-6 h-11" />
-        <Skeleton className="mt-10 h-5 w-16" />
-        <Skeleton className="mt-3 h-30" />
-        <Skeleton className="mt-10 h-5 w-16" />
-        <Skeleton className="mt-3 h-50" />
+        <LobbyListsSkeleton />
       </div>
     </NarrowPage>
   );
@@ -111,6 +109,17 @@ function StartButton({ starting, onStart }: { starting: boolean; onStart: () => 
   );
 }
 
+/** A heading that starts with a player's name. It keeps to one line, as the placeholder for it
+ *  does: a long name is cut short (the list of players has it in full). */
+function NamedTitle({ name, children }: { name: string; children: string }) {
+  return (
+    <span className="flex gap-[0.25em] whitespace-nowrap">
+      <span className="truncate">{name}</span>
+      <span>{children}</span>
+    </span>
+  );
+}
+
 /** Everything before the game: the link for the host to send, the challenge for whoever opens
  *  it, and the wait for the host once it is accepted. One layout for all of them: a heading,
  *  the one thing to do, who is playing and what. */
@@ -133,22 +142,22 @@ function Lobby({
     onError: refresh, // someone else may have just taken the seat, or the settings changed: the page then shows it
   });
 
-  let title = inviteTitle(host);
-  let line = "Same problems, same time. Whoever solves more wins.";
+  let title: ReactNode = host.user ? <NamedTitle name={playerName(host)}>challenged you to a 1v1</NamedTitle> : inviteTitle(host);
+  let line = "Same problems, same time. Most solved wins.";
   if (role === "host" && phase === "open") {
     title = "Send your opponent the link";
     line = "Whoever accepts first plays you.";
   } else if (role === "host") {
-    title = `${nameInText(opponent!, true)} accepted`;
+    title = <NamedTitle name={nameInText(opponent!, true)}>accepted</NamedTitle>;
     line = opponent!.here ? "Start whenever you're ready." : `${nameInText(opponent!, true)} may have closed the page. If you start now, they could miss it.`;
   } else if (role === "guest") {
     title = "You're in";
-    line = "An answer counts the moment it is right, with no Enter.";
+    line = "Right answers count without pressing Enter.";
   }
 
   return (
-    <NarrowPage className={FORM_WIDTH}>
-      <div className="fade-in">
+    <NarrowPage fromTop className={FORM_WIDTH}>
+      <div className="appear">
         <div aria-live="polite" className="[overflow-wrap:anywhere]">
           <FormHeading title={title}>{line}</FormHeading>
         </div>
@@ -163,20 +172,9 @@ function Lobby({
             </p>
           )}
           {role === null && (
-            <>
-              <Button variant="primary" className={ACTION} disabled={action.isPending} onClick={() => action.mutate("accept")} data-testid="accept-challenge">
-                {action.isPending ? "Accepting…" : "Accept challenge"}
-              </Button>
-              {!isSignedIn && (
-                <p className="mt-3 text-sm text-muted">
-                  You&apos;ll play as a guest, or{" "}
-                  <Link href={`/sign-in?redirect_url=${encodeURIComponent(`/challenge/${code}`)}`} className={LINK}>
-                    sign in
-                  </Link>{" "}
-                  first.
-                </p>
-              )}
-            </>
+            <Button variant="primary" className={ACTION} disabled={action.isPending} onClick={() => action.mutate("accept")} data-testid="accept-challenge">
+              {action.isPending ? "Accepting…" : "Accept challenge"}
+            </Button>
           )}
           {action.isError && (
             <p role="alert" className="mt-3 text-sm text-danger">
@@ -185,7 +183,20 @@ function Lobby({
           )}
         </div>
 
-        <PlayersList challenge={challenge} />
+        <PlayersList
+          challenge={challenge}
+          aside={
+            role === null &&
+            !isSignedIn && (
+              <p className="text-sm text-muted">
+                Playing as a guest ·{" "}
+                <Link href={`/sign-in?redirect_url=${encodeURIComponent(`/challenge/${code}`)}`} className={LINK}>
+                  Sign in
+                </Link>
+              </p>
+            )
+          }
+        />
         <GameList
           settings={settings}
           aside={
@@ -316,8 +327,8 @@ function ChallengePage({ code }: { code: string }) {
   }
   if (phase === "open" && role === "host" && editing) {
     return (
-      <NarrowPage className={FORM_WIDTH}>
-        <div className="fade-in">
+      <NarrowPage fromTop className={FORM_WIDTH}>
+        <div className="appear">
           <FormHeading title="Change settings">Your link stays the same, so one you&apos;ve already sent still works.</FormHeading>
           <ChallengeForm
             initial={challenge.settings}
