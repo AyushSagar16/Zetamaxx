@@ -2,14 +2,12 @@
 
 import { useMutation } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { ChallengeSettings } from "@/components/ChallengeSettings";
-import { Skeleton } from "@/components/Skeleton";
 import { NarrowPage } from "@/components/layout";
 import { Button } from "@/components/ui/button";
 import { api, errorMessage } from "@/lib/api";
 import { saveToken } from "@/lib/challenge";
-import { useMe } from "@/lib/hooks";
 import { readChallengeSettings, saveChallengeSettings } from "@/lib/prefs";
 import { STANDARD, cloneSettings, isStandard, validateSettings, type GameSettings } from "@/lib/settings";
 import type { Challenge } from "@/lib/types";
@@ -87,29 +85,24 @@ export function ChallengeForm({
 }
 
 /** Where a 1v1 begins: its settings, and the button that makes a link to send. Reached from the
- *  header and from a friend's or group member's menu, and open to anyone, with an account or not. */
+ *  header and from a friend's or group member's menu, and open to anyone, with an account or not.
+ *
+ *  It waits for neither Clerk nor the network (`api` waits for Clerk when the button is
+ *  pressed), only for this browser's last settings, which the server cannot know. Until then the
+ *  form is laid out unseen, so that nothing moves when it shows. */
 export function NewChallengeView() {
-  const { isLoaded } = useMe(); // until then a signed-in player would be taken for a guest
   const router = useRouter();
-  const heading = <FormHeading title="Start a 1v1">Same problems, same time. Whoever solves more wins.</FormHeading>;
-  if (!isLoaded) {
-    return (
-      <NarrowPage busy className={FORM_WIDTH}>
-        {heading}
-        <div aria-hidden="true">
-          <Skeleton className="mt-10 h-20" />
-          <Skeleton className="mt-10 h-60" />
-          <Skeleton className="mt-8 h-11" />
-        </div>
-      </NarrowPage>
-    );
-  }
+  const inBrowser = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
   return (
     <NarrowPage className={FORM_WIDTH}>
-      <div className="fade-in">
-        {heading}
+      <FormHeading title="Start a 1v1">Same problems, same time. Whoever solves more wins.</FormHeading>
+      <div key={String(inBrowser)} className={inBrowser ? "appear" : "invisible"}>
         <ChallengeForm
-          initial={readChallengeSettings()}
+          initial={inBrowser ? readChallengeSettings() : STANDARD}
           action="Create challenge link"
           busy="Creating…"
           onSave={async (settings) => {
