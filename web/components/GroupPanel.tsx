@@ -16,7 +16,7 @@ import { useToast } from "@/components/Toasts";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLinkItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { DotsIcon, FlameIcon } from "@/components/ui/icons";
 import { displayName } from "@/components/UserLink";
 import { ApiError, api, errorMessage } from "@/lib/api";
@@ -160,6 +160,7 @@ function MemberRow({
             <DotsIcon />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            <DropdownMenuLinkItem render={<Link href="/challenge" />}>Challenge to a 1v1</DropdownMenuLinkItem>
             <DropdownMenuItem variant="danger" disabled={busy} onClick={onRemove}>
               Remove from group
             </DropdownMenuItem>

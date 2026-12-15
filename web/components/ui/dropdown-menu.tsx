@@ -48,4 +48,9 @@ function DropdownMenuItem({
   return <MenuPrimitive.Item data-slot="dropdown-menu-item" data-variant={variant} className={cn(MENU_ITEM, "data-[variant=danger]:text-danger", className)} {...props} />;
 }
 
-export { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem };
+/** An item that goes to a page: `render` is the link. */
+function DropdownMenuLinkItem({ className, ...props }: MenuPrimitive.LinkItem.Props) {
+  return <MenuPrimitive.LinkItem data-slot="dropdown-menu-link-item" closeOnClick className={cn(MENU_ITEM, className)} {...props} />;
+}
+
+export { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLinkItem };

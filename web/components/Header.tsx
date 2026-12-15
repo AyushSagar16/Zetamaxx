@@ -115,6 +115,9 @@ export function Header() {
           zetamaxx
         </Link>
         <nav className="flex items-center gap-0.5 text-sm" aria-label="Main">
+          <Link href="/challenge" title="Start a 1v1" className={cn(buttonVariants({ variant: "ghost" }), "h-9 px-2")}>
+            1v1
+          </Link>
           <Button
             variant="ghost"
             size="icon"
