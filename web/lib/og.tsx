@@ -1,5 +1,6 @@
 // The link cards that are drawn on request: a player's (app/u/[username]/opengraph-image.tsx)
-// and a group invite's (app/join/[code]/opengraph-image.tsx). The site's own card is a picture
+// a group invite's (app/join/[code]/opengraph-image.tsx) and a 1v1's
+// (app/challenge/[code]/opengraph-image.tsx). The site's own card is a picture
 // made ahead of time (app/opengraph-image.png, scripts/brand.mjs); these follow its look.
 //
 // `ImageResponse` lays out a small part of CSS: every element with more than one child must be
@@ -114,6 +115,8 @@ const ICONS = {
       d="M6.3.6c.3 1.9-.5 2.9-1.5 3.9C3.7 5.6 2.5 6.7 2.5 8.3A3.5 3.5 0 0 0 6 11.7a3.5 3.5 0 0 0 3.5-3.5c0-1.2-.5-2.2-1.1-3-.2.7-.6 1.2-1.1 1.5C7.6 4.6 7.4 2.3 6.3.6Z"
     />
   ),
+  // A clock at three.
+  clock: <path d="M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2ZM8 4.8V8h2.6" fill="none" stroke={ACCENT} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />,
   // Three bars of a chart.
   bars: (
     <>

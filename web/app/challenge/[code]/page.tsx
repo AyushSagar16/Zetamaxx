@@ -6,7 +6,7 @@ import { apiGet } from "@/lib/og";
 import { SITE_CARD } from "@/lib/site";
 import type { Challenge } from "@/lib/types";
 
-// What a chat writes beside the site's card when the link is sent: who is challenging, and how long
+// What a chat writes beside the challenge's card (opengraph-image.tsx): who is challenging, and how long
 // the game is. The API answers as to a signed-out visitor, so it is the username, never the name.
 export async function generateMetadata({ params }: PageProps<"/challenge/[code]">): Promise<Metadata> {
   const { code } = await params;
