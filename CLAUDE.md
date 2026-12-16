@@ -393,7 +393,8 @@ holds its invite link, who is shown a preview (below).
   problem they have already solved in those 50 games, which is what "New" in the report means. It
   is kept in the API's memory and rebuilt at most hourly, when someone opens the page: a
   background task, one player at a time with a turn for waiting requests in between. The old pool
-  is served meanwhile; after a restart there is none until the first rebuild is done.
+  is served meanwhile; after a restart there is none, so a visit waits for the first build, for
+  2 seconds at most (`FIRST_BUILD_WAIT`).
 - The report is the same length however long the session: a problem counts once, by its latest
   time. "Most improved" is against the player's own earlier time, so own problems only; "Slowest
   this time" is against the usual, shared problems included, from the same 1.5 times (absent when nothing is). An answer is not timed if the tab was hidden, the settings window

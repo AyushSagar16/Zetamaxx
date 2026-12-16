@@ -31,6 +31,7 @@ WALKED_AWAY = 10  # a time this many times the usual was not spent on the proble
 OWN_LIMIT = 100  # per operation
 SHARED_LIMIT = 100  # per operation
 POOL_AGE = timedelta(hours=1)
+FIRST_BUILD_WAIT = 2  # seconds a visit waits for the pool when there is no old one to use meanwhile
 # A problem's rank in the pool counts this many extra players who found it ordinary, so that one
 # slow answer does not outrank a problem several players were slow on.
 PRIOR_PLAYERS = 2
@@ -112,7 +113,7 @@ async def recent_problems(session: AsyncSession, user_id: str) -> list[list[dict
 
 class SharedPool:
     """One per process, and the API is one process. The old pool is served while a new one is
-    built, so nobody waits; until the first is ready the pool is empty."""
+    built, so only the first build after a start is waited for, and not for long."""
 
     def __init__(self) -> None:
         self.problems: dict[str, list[Key]] = {op: [] for op in OPS}
@@ -126,6 +127,14 @@ class SharedPool:
         fresh = self.built_at is not None and utcnow() - self.built_at < POOL_AGE
         if not running and not fresh:
             self.task = asyncio.create_task(self._rebuild())
+
+    async def current(self) -> dict[str, list[Key]]:
+        """The pool to use now, which is empty if the first build fails or takes too long."""
+        self.refresh()
+        if self.built_at is None and self.task is not None:
+            # `wait` leaves the build running when the time is up, or when this visitor has gone.
+            await asyncio.wait({self.task}, timeout=FIRST_BUILD_WAIT)
+        return self.problems
 
     async def _rebuild(self) -> None:
         try:

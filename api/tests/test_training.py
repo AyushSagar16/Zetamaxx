@@ -1,13 +1,14 @@
 """Which problems a player is given to practice, and how the shared pool is made and kept."""
 
+import asyncio
 from datetime import timedelta
 
 import pytest
 from sqlalchemy import select, text
 from sqlalchemy.dialects import sqlite
 
-from app.db import SessionLocal
-from app.models import Game
+from app.db import SessionLocal, engine
+from app.models import Game, utcnow
 from app.services import training
 from app.services.stats import ranked_games
 from app.services.training import SharedPool, Tally, rank_pool, read_history, training_lists
@@ -152,9 +153,7 @@ async def test_pool_is_other_players_slow_problems(client, make_user, pool):
     await save(alice, [*ordinary("mul", 21), solve("mul", 12, 9, 4000)])
     await save(bob, [*ordinary("mul", 21, ms=3000), solve("mul", 7, 86, 9000), solve("mul", 5, 5, 4000)])
 
-    assert (await fetch(client, alice))["shared"] == []  # not built yet, and not waited for
-    await pool.task
-    body = await fetch(client, alice)
+    body = await fetch(client, alice)  # the first visit, which waits for the pool
     # 5 × 5 was slower than anything of alice's, but ordinary for bob.
     assert body["shared"] == [{"op": "mul", "a": 7, "b": 86}]
     assert [(p["a"], p["b"]) for p in body["own"]] == [(12, 9)]
@@ -170,11 +169,13 @@ async def test_pool_is_empty_for_the_only_player(client, make_user, pool):
 
 async def test_pool_is_rebuilt_once_an_hour_and_never_twice_at_once(client, make_user, pool, clock):
     alice = await make_user("alice")
-    await fetch(client, alice)
+    pool.refresh()
     first = pool.task
     pool.refresh()
-    assert pool.task is first
+    assert pool.task is first  # still running
     await first
+    await fetch(client, alice)
+    assert pool.task is first  # and now fresh
 
     clock.shift(timedelta(minutes=59))
     await fetch(client, alice)
@@ -182,6 +183,48 @@ async def test_pool_is_rebuilt_once_an_hour_and_never_twice_at_once(client, make
     clock.shift(timedelta(minutes=1))
     await fetch(client, alice)
     assert pool.task is not first
+    await pool.task
+
+
+async def test_a_visit_does_not_wait_long_for_the_first_pool(client, make_user, pool, monkeypatch):
+    release = asyncio.Event()
+
+    async def slow_rebuild():
+        await release.wait()
+        pool.built_at = utcnow()
+
+    monkeypatch.setattr(pool, "_rebuild", slow_rebuild)
+    monkeypatch.setattr(training, "FIRST_BUILD_WAIT", 0.01)
+    alice = await make_user("alice")
+    assert (await asyncio.wait_for(fetch(client, alice), timeout=1))["shared"] == []
+    assert not pool.task.done()  # it goes on without the visitor
+    release.set()
+    await pool.task
+    assert not pool.task.cancelled()
+
+
+async def test_a_waiting_visit_holds_no_connection(client, make_user, pool, monkeypatch):
+    """Enough visits at once would otherwise hold them all, and the build they wait for needs one."""
+    held = []
+
+    async def rebuild():
+        held.append(engine.pool.checkedout())
+
+    monkeypatch.setattr(pool, "_rebuild", rebuild)
+    await fetch(client, await make_user("alice"))
+    assert held == [0]
+
+
+async def test_an_old_pool_is_served_without_waiting(client, make_user, pool, monkeypatch, clock):
+    alice = await make_user("alice")
+    await save(alice, ordinary("mul", 20))
+    pool.problems, pool.built_at = {**EMPTY, "mul": [("mul", 7, 86)]}, utcnow()
+    clock.shift(timedelta(hours=2))
+    release = asyncio.Event()
+    monkeypatch.setattr(pool, "_rebuild", release.wait)
+    body = await asyncio.wait_for(fetch(client, alice), timeout=1)
+    assert body["shared"] == [{"op": "mul", "a": 7, "b": 86}] and not pool.task.done()
+    release.set()
     await pool.task
 
 
