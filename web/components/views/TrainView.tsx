@@ -30,10 +30,36 @@ function StartPage({ children, busy }: { children: ReactNode; busy?: boolean }) 
   return (
     <NarrowPage fromTop busy={busy} className={FORM_WIDTH}>
       <FormHeading title="Train your slow problems">
-        The ones that take you longest in ranked games, with no clock. Stop whenever you like to see how you did.
+        Practice with no clock. Stop whenever you like to see how you did.
       </FormHeading>
       {children}
     </NarrowPage>
+  );
+}
+
+const SECTION = "text-sm text-muted";
+
+const SOURCES = [
+  ["Your slowest problems", "First, the ones that took you 1.5× your usual time or more."],
+  ["Other players' slowest", "Then ones that are new to you, to fill each round of 20."],
+];
+
+/** Where a session's problems come from (lib/training.ts has the whole of it). */
+function Sources() {
+  return (
+    <section className="mt-10" aria-labelledby="training-sources">
+      <h2 id="training-sources" className={SECTION}>
+        Where the problems come from
+      </h2>
+      <dl className="mt-3 space-y-3 text-sm">
+        {SOURCES.map(([name, text]) => (
+          <div key={name}>
+            <dt className="font-medium">{name}</dt>
+            <dd className="mt-0.5 text-muted">{text}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
@@ -44,7 +70,9 @@ function StartSkeleton({ unsure = false }: { unsure?: boolean }) {
     <div className={cn("flex flex-1 flex-col", unsure && "invisible in-data-account:visible")}>
       <StartPage busy>
         <div aria-hidden="true">
-          <Skeleton className="mt-10 h-[212px]" />
+          <h2 className={cn(SECTION, "mt-10")}>Operations</h2>
+          <Skeleton className="mt-3 h-[210px]" />
+          <Sources />
           <ActionBar>
             <Skeleton className="h-11" />
           </ActionBar>
@@ -99,7 +127,8 @@ function PlayRanked() {
   );
 }
 
-/** The operations, one to a line: a box to tick, or how far a locked one has to go. */
+/** The operations, one to a line: a box to tick and how many slow problems the player has, or how
+ *  far a locked one has to go. */
 function Start({ lists, onStart }: { lists: TrainingLists; onStart: () => void }) {
   const chosen = useTrainingOps();
   const unlocked = OPS.filter((op) => lists.usual[op] !== null);
@@ -114,20 +143,31 @@ function Start({ lists, onStart }: { lists: TrainingLists; onStart: () => void }
           if (ready) onStart();
         }}
       >
-        <ul className="mt-10 divide-y divide-border border-y border-border" aria-label="Operations">
+        <h2 id="training-operations" className={cn(SECTION, "mt-10")}>
+          Operations
+        </h2>
+        <ul className="mt-3 divide-y divide-border border-y border-border" aria-labelledby="training-operations">
           {OPS.map((op) => {
             const locked = lists.usual[op] === null;
+            const slow = lists.own.filter((p) => p.op === op && p.slow).length;
             return (
               <li key={op} className="flex min-h-13 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
                 <Label className={cn(CHECK_LABEL, locked && "text-muted")}>
                   <Checkbox checked={!locked && chosen.includes(op)} disabled={locked} onCheckedChange={(on) => saveTrainingOp(op, on)} />
                   {OP_LABELS[op]}
                 </Label>
-                {locked && <p className="nums text-sm text-muted max-sm:pl-7">Solve {lists.needed[op]} more in ranked games to unlock</p>}
+                {locked ? (
+                  <p className="nums text-sm text-muted max-sm:pl-7">Solve {lists.needed[op]} more in ranked games to unlock</p>
+                ) : (
+                  <p className="nums text-sm text-muted">
+                    {slow || "No"} slow {slow === 1 ? "problem" : "problems"}
+                  </p>
+                )}
               </li>
             );
           })}
         </ul>
+        <Sources />
         {unlocked.length === 0 ? (
           <PlayRanked />
         ) : (
