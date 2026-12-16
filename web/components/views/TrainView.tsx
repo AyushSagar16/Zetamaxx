@@ -25,7 +25,7 @@ import { cn } from "@/lib/utils";
 
 const ACTION = "h-11 w-full";
 
-/** The page before a session, whoever is looking: the heading never moves as the rest arrives. */
+/** The page before a session, for a player: the heading never moves as the rest arrives. */
 function StartPage({ children, busy }: { children: ReactNode; busy?: boolean }) {
   return (
     <NarrowPage fromTop busy={busy} className={FORM_WIDTH}>
@@ -37,39 +37,44 @@ function StartPage({ children, busy }: { children: ReactNode; busy?: boolean }) 
   );
 }
 
-function StartSkeleton() {
+/** Until it is known who is asking, only a browser that remembers a player (lib/accountHint.ts) is
+ *  shown the placeholder: a signed-out visitor's page is laid out differently, and would jump. */
+function StartSkeleton({ unsure = false }: { unsure?: boolean }) {
   return (
-    <StartPage busy>
-      <div aria-hidden="true">
-        <Skeleton className="mt-10 h-[212px]" />
-        <ActionBar>
-          <Skeleton className="h-11" />
-        </ActionBar>
-      </div>
-    </StartPage>
+    <div className={cn("flex flex-1 flex-col", unsure && "invisible in-data-account:visible")}>
+      <StartPage busy>
+        <div aria-hidden="true">
+          <Skeleton className="mt-10 h-[212px]" />
+          <ActionBar>
+            <Skeleton className="h-11" />
+          </ActionBar>
+        </div>
+      </StartPage>
+    </div>
   );
 }
 
+/** One thing to read and one to do, so it sits in the middle of the window, as an invite does. */
 function SignedOut() {
   const back = `?redirect_url=${encodeURIComponent("/train")}`;
   return (
-    <StartPage>
-      <p className="mt-10 border-y border-border py-5 text-sm">Training is made from your own games, so it needs an account to keep them in.</p>
-      <ActionBar
-        note={
-          <p className="text-center text-muted">
-            Already have an account?{" "}
-            <Link href={`/sign-in${back}`} className="text-accent-ink underline-offset-4 hover:underline">
-              Sign in
-            </Link>
-          </p>
-        }
-      >
-        <Link href={`/sign-up${back}`} className={cn(buttonVariants({ variant: "primary" }), ACTION)}>
+    <NarrowPage>
+      <div className="appear text-center">
+        <h1 className="text-2xl font-semibold tracking-tight">Train your slow problems</h1>
+        <p className="mt-3 text-sm text-muted">
+          Practise the ones that take you longest in ranked games, with no clock. Training is made from your own games, so it needs an account.
+        </p>
+        <Link href={`/sign-up${back}`} className={cn(buttonVariants({ variant: "primary" }), ACTION, "mt-8")}>
           Sign up to train
         </Link>
-      </ActionBar>
-    </StartPage>
+        <p className="mt-3 text-sm text-muted">
+          Already have an account?{" "}
+          <Link href={`/sign-in${back}`} className="text-accent-ink underline-offset-4 hover:underline">
+            Sign in
+          </Link>
+        </p>
+      </div>
+    </NarrowPage>
   );
 }
 
@@ -195,7 +200,7 @@ function Training({ username }: { username: string }) {
 /** Practice on the problems a player is slow at (lib/training.ts), reached from the header. */
 export function TrainView() {
   const { me, isLoaded, isSignedIn } = useMe();
-  if (!isLoaded) return <StartSkeleton />;
+  if (!isLoaded) return <StartSkeleton unsure />;
   if (!isSignedIn) return <SignedOut />;
   if (!me) {
     return (
