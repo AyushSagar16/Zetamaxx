@@ -386,7 +386,7 @@ holds its invite link, who is shown a preview (below).
 - A round is 20 problems, filled in this order: the player's own slow ones (1.5 times the usual or
   more, slowest first), random picks from the shared pool, then their next slowest (anything over
   the usual), so that rounds fill up even with one player on the site. Rounds follow each other
-  with no break until Escape or "Finish". An own problem solved at the usual speed sits out the
+  with no break until Escape or "Finish", and the player is never told of them. An own problem solved at the usual speed sits out the
   rest of the session.
 - **The shared pool** is what other players were slow on, each against their own usual, ranked so
   that several slow players outweigh one (`PRIOR_PLAYERS`). A player is never given a shared

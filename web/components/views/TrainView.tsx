@@ -44,7 +44,7 @@ const SECTION = "text-sm text-muted";
 
 const SOURCES = [
   ["Your slowest problems", "First, the ones that took you 1.5× your usual time or more."],
-  ["Other players' slowest", "Then ones that are new to you, to fill each round of 20."],
+  ["Other players' slowest", "Then ones that are new to you, mixed in with yours."],
 ];
 
 /** Where a session's problems come from (lib/training.ts has the whole of it). */
