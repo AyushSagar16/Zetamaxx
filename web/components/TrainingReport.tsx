@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
-import { NarrowPage, TitledCard } from "@/components/layout";
+import { useId, type ReactNode } from "react";
+import { NarrowPage } from "@/components/layout";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EnterIcon } from "@/components/ui/icons";
+import { FORM_WIDTH, FormHeading } from "@/components/views/NewChallengeView";
 import { formatDuration, formatMs, signed } from "@/lib/format";
 import { OP_LABELS } from "@/lib/settings";
 import type { TrainingLine, TrainingReport as Report } from "@/lib/training";
@@ -16,42 +17,55 @@ function Difference({ now, usual }: { now: number; usual: number }) {
   return <span className={seconds < 0 ? "text-ahead" : seconds > 0 ? "text-danger" : "text-muted"}>{signed(seconds, 2)}s</span>;
 }
 
-/** Up to five problems, each with its figures at the end of the line. */
-function ProblemLines({ title, aside, lines, children }: { title: string; aside?: ReactNode; lines: TrainingLine[]; children: (line: TrainingLine) => ReactNode }) {
-  if (lines.length === 0) return null;
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId();
   return (
-    <TitledCard title={title} aside={aside} className="mt-4 sm:p-4">
-      <ul className="nums space-y-1.5 text-sm">
-        {lines.map((line) => (
-          <li key={line.problem.display} className="flex justify-between gap-4">
-            <span className="whitespace-nowrap">
-              {line.problem.display} = {line.problem.answer}
-            </span>
-            <span className="whitespace-nowrap text-muted">{children(line)}</span>
-          </li>
-        ))}
-      </ul>
-    </TitledCard>
+    <section className="mt-10" aria-labelledby={id}>
+      <h2 id={id} className="text-sm text-muted">
+        {title}
+      </h2>
+      {children}
+    </section>
   );
 }
 
-const CELL = "py-1 pl-3 max-[374px]:pl-1.5 text-right font-normal";
+/** Up to five problems: each with a word on where it stood before, and its time now at the end of the line. */
+function ProblemLines({ title, lines, note, children }: { title: string; lines: TrainingLine[]; note: (line: TrainingLine) => string; children?: (line: TrainingLine) => ReactNode }) {
+  if (lines.length === 0) return null;
+  return (
+    <Section title={title}>
+      <ul className="nums mt-3 space-y-2.5 text-sm">
+        {lines.map((line) => (
+          <li key={line.problem.display} className="flex items-baseline gap-2 whitespace-nowrap">
+            <span className="font-medium">
+              {line.problem.display} = {line.problem.answer}
+            </span>
+            <span className="text-muted">{note(line)}</span>
+            <span className="ml-auto flex items-baseline gap-3">
+              {children?.(line)}
+              {formatMs(line.now)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
 
-/** What a training session came to, against the player's usual times in ranked games. It is
- *  about as long after two hundred problems as after twenty. */
+const was = ({ problem }: TrainingLine) => (problem.before === null ? "new to you" : `was ${formatMs(problem.before)}`);
+
+/** What a training session came to, against the player's usual times in ranked games. It lies on the
+ *  page in lines, as the page before the session does. The times by operation are the result, so
+ *  they are the large figures. It is about as long after two hundred problems as after twenty. */
 export function TrainingReport({ report, onAgain }: { report: Report; onAgain: () => void }) {
   return (
-    <NarrowPage fromTop className="max-w-md pb-10">
+    <NarrowPage fromTop className={cn(FORM_WIDTH, "pb-10")}>
       <div className="fade-in" data-testid="training-report">
-        <header className="text-center">
-          <p className="text-sm text-muted">Training</p>
-          <h1 className="mt-2 text-xl text-muted">
-            <span className="nums text-6xl font-medium leading-none text-text">{report.solved}</span> solved
-          </h1>
-          <p className="nums mt-2 min-h-5 text-sm text-muted">{report.totalMs > 0 && `in ${formatDuration(report.totalMs)}`}</p>
-        </header>
+        <FormHeading title={<span className="nums">{report.solved} solved</span>}>
+          <span className="nums">{report.totalMs > 0 ? `In ${formatDuration(report.totalMs)}. Compared with your usual times in ranked games.` : "None of these answers were timed."}</span>
+        </FormHeading>
 
-        <div className="mt-6 flex justify-center gap-3">
+        <div className="mt-6 flex gap-3">
           <Button variant="primary" autoFocus onClick={onAgain} aria-keyshortcuts="Enter" data-testid="train-again">
             Train again <EnterIcon />
           </Button>
@@ -60,50 +74,26 @@ export function TrainingReport({ report, onAgain }: { report: Report; onAgain: (
           </Link>
         </div>
 
-        <TitledCard title="By operation" className="mt-8 sm:p-4">
-          <table className="nums w-full text-sm">
-            <thead className="text-muted">
-              <tr>
-                <th className="py-1 text-left font-normal">
-                  <span className="sr-only">Operation</span>
-                </th>
-                <th className={CELL}>Usual</th>
-                <th className={CELL}>Now</th>
-                <th className={CELL}>
-                  <span className="sr-only">Difference</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {report.ops.map(({ op, usual, now }) => (
-                <tr key={op}>
-                  <th scope="row" className="py-1 text-left font-normal">
-                    {OP_LABELS[op]}
-                  </th>
-                  <td className={cn(CELL, "text-muted")}>{formatMs(usual)}</td>
-                  <td className={CELL}>{formatMs(now)}</td>
-                  <td className={CELL}>{now !== null && <Difference now={now} usual={usual} />}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </TitledCard>
+        <Section title="By operation">
+          <ul className="nums mt-3 divide-y divide-border border-y border-border">
+            {report.ops.map(({ op, usual, now }) => (
+              <li key={op} className="flex items-center justify-between gap-4 py-3">
+                <div className="text-sm">
+                  <p className="font-medium">{OP_LABELS[op]}</p>
+                  <p className="text-muted">usually {formatMs(usual)}</p>
+                </div>
+                <p className="flex items-baseline gap-3">
+                  <span className="text-sm">{now !== null && <Difference now={now} usual={usual} />}</span>
+                  <span className="min-w-[5.5rem] text-right text-[28px] font-medium leading-tight">{formatMs(now)}</span>
+                </p>
+              </li>
+            ))}
+          </ul>
+        </Section>
 
-        <ProblemLines title="Most improved" lines={report.improved}>
-          {({ problem, now }) => (
-            <>
-              {formatMs(problem.before)} → <span className="text-text">{formatMs(now)}</span>
-            </>
-          )}
-        </ProblemLines>
-        <ProblemLines title="Still slow" aside={<span className="text-sm text-muted max-[374px]:hidden">× your usual time</span>} lines={report.stillSlow}>
-          {({ problem, now, usual }) => (
-            <>
-              {problem.before === null ? "New" : `was ${formatMs(problem.before)}`}
-              <span className="max-[374px]:hidden"> · {(now / usual).toFixed(1)}×</span> ·{" "}
-              <span className="text-text">{formatMs(now)}</span>
-            </>
-          )}
+        <ProblemLines title="Most improved" lines={report.improved} note={was} />
+        <ProblemLines title="Still slow" lines={report.stillSlow} note={was}>
+          {({ now, usual }) => <span className="text-muted max-[374px]:hidden">{(now / usual).toFixed(1)}× usual</span>}
         </ProblemLines>
       </div>
     </NarrowPage>

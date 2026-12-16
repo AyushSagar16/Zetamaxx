@@ -398,6 +398,8 @@ holds its invite link, who is shown a preview (below).
   time. "Most improved" is against the player's own earlier time, so own problems only; "Still
   slow" is against the usual. An answer is not timed if the tab was hidden or the settings window
   open.
+- No cards on these pages: the start page and the report lie on the page in ruled lines, as a 1v1's
+  pages do, and hang from the top. Only the signed-out page is centered.
 - The chosen operations are kept in `localStorage` (`zetamaxx.trainingOff.*`), apart from the
   game's settings. Classic mode does not apply.
 
