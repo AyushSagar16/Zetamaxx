@@ -22,15 +22,15 @@ push to `main`, and a failure blocks the deploy.
 ## Layout
 
 - `api/`: FastAPI on Python 3.15, managed with `uv`. SQLAlchemy 2.1 async over SQLite, Alembic.
-  - `app/routers/`: `auth` (`/api/me`), `games`, `stats`, `groups`, `friends`, `challenges`, `admin`
-  - `app/services/`: `validation` (game submission), `stats`, `visibility`, `localtime`, `clerk`
+  - `app/routers/`: `auth` (`/api/me`), `games`, `stats`, `groups`, `friends`, `challenges`, `training`, `admin`
+  - `app/services/`: `validation` (game submission), `stats`, `training`, `visibility`, `localtime`, `clerk`
   - `app/game/`: `prng`, `generator`, `settings`, `fixture` (regenerates the shared fixture)
   - `app/auth.py`: Clerk JWT verification and the `optional_user` / `require_user` /
     `require_admin` dependencies
 - `web/`: Next.js 16, React 19, Tailwind 4, shadcn/ui (on Base UI), TanStack Query, Recharts, Clerk.
   - `app/`: routes. `components/views/`: one client view per page. `components/charts/`: charts.
   - `lib/`: `prng`, `generator`, `engine`, `timer` (game logic), `api` (fetch wrapper), `pending`
-    (queued saves and guest claims), `dates`, `types` (API response shapes), `admin` (the admin
+    (queued saves and guest claims), `training` (a session's rounds and report), `dates`, `types` (API response shapes), `admin` (the admin
     table's order and totals)
   - `content/`: the legal pages' text, as markdown (see "Footer and legal pages").
   - `scripts/brand.mjs`: draws the site's link card and the icons from the mark; `lib/og.tsx` draws
@@ -372,6 +372,35 @@ holds its invite link, who is shown a preview (below).
 - `zetamaxx.challenge` keeps the last challenge's settings for the next one, apart from the
   player's own game settings.
 
+**Training** (`/train`, "Train" in the header; `api/app/services/training.py`,
+`web/lib/training.ts`, `components/views/TrainView.tsx`, `TrainingSession.tsx`,
+`TrainingReport.tsx`): practice on the problems a player is slow at, with no clock.
+- **Nothing is saved**: one `GET /api/training`, then the whole session runs in the browser. It is
+  no game, and touches no record, history or streak.
+- Everything comes from each player's last 50 *ranked* games. A player's "usual" is their median
+  time for an operation, and slow is always against that, never against another operation or
+  player. A time over 10 times the usual is ignored (they walked away).
+- An operation is locked until the player has solved 20 of it in those games; its line says how
+  many more it takes. A signed-out visitor is asked to sign up: without a usual time, training
+  would be little different from a custom game.
+- A round is 20 problems, filled in this order: the player's own slow ones (1.5 times the usual or
+  more, slowest first), random picks from the shared pool, then their next slowest (anything over
+  the usual), so that rounds fill up even with one player on the site. Rounds follow each other
+  with no break until Escape or "Finish". An own problem solved at the usual speed sits out the
+  rest of the session.
+- **The shared pool** is what other players were slow on, each against their own usual, ranked so
+  that several slow players outweigh one (`PRIOR_PLAYERS`). A player is never given a shared
+  problem they have already solved in those 50 games, which is what "New" in the report means. It
+  is kept in the API's memory and rebuilt at most hourly, when someone opens the page: a
+  background task, one player at a time with a turn for waiting requests in between. The old pool
+  is served meanwhile; after a restart there is none until the first rebuild is done.
+- The report is the same length however long the session: a problem counts once, by its latest
+  time. "Most improved" is against the player's own earlier time, so own problems only; "Still
+  slow" is against the usual. An answer is not timed if the tab was hidden or the settings window
+  open.
+- The chosen operations are kept in `localStorage` (`zetamaxx.trainingOff.*`), apart from the
+  game's settings. Classic mode does not apply.
+
 **Admin dashboard** (`/admin`, `components/views/AdminView.tsx`; `api/app/routers/admin.py`): for
 one player only, the one whose username is `ADMIN_USERNAME` in `.env` (case ignored; unset means
 nobody). There is no role in the database and no way to grant one. `require_admin`
@@ -477,6 +506,9 @@ in CI, images shipped over SSH, then `scripts/deploy.sh` on the server starts th
   There is no settings page: game settings are a window opened from the header
   (`components/SettingsDialog.tsx`), and account details are in Clerk's "Manage account" window
   under the avatar.
+- The name on the header's account button is cut short to the room the row has for it
+  (`--account-name-room` in `globals.css`, used by the button and its placeholder), and left out
+  under 350px. Adding or removing anything in that row means changing those numbers.
 - The header's account placeholder is sized from what the browser remembers, so the settings
   button beside it never moves while Clerk loads: `web/lib/accountHint.ts` keeps the last
   signed-in username and the width of their account button in `localStorage`, a script in
@@ -652,6 +684,6 @@ over a 14px line: the length, the kind of game, and a "change settings" link.
 - There are no feature flags: friends, groups and custom games are always on. Do not add a
   switch for a feature; build it or leave it out.
 - Ask before adding a feature. Prefer simple, readable code; no state library beyond TanStack Query.
-- Left out on purpose: public matchmaking for 1v1s, a daily challenge, a weak-spot drill mode, a global
+- Left out on purpose: public matchmaking for 1v1s, a daily challenge, a global
   leaderboard, Clerk webhooks, native mobile apps.
 - The schema has `owner` and `admin` group roles, but nothing reads them: group members are equal.
