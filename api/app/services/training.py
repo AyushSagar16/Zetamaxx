@@ -34,6 +34,7 @@ POOL_AGE = timedelta(hours=1)
 # A problem's rank in the pool counts this many extra players who found it ordinary, so that one
 # slow answer does not outrank a problem several players were slow on.
 PRIOR_PLAYERS = 2
+POOL_RATIO_CAP = 3  # and no player counts for more than this, however long one answer took them
 
 # Uvicorn's own logger: the app sets up no logging, so an `info` line on any other is not printed.
 log = logging.getLogger("uvicorn.error")
@@ -73,10 +74,25 @@ def read_history(games: Iterable[list[dict]]) -> History:
     return history
 
 
-def rank_pool(ratios: dict[Key, list[float]]) -> dict[str, list[Key]]:
-    """The problems players were slow on, hardest first. `ratios` has one entry per player."""
+class Tally:
+    """How players' times on each problem compare with their usual: a sum and a count for each, so
+    that it takes no more memory as more players are added."""
+
+    def __init__(self) -> None:
+        self.problems: dict[Key, tuple[float, int]] = {}
+
+    def add(self, history: History) -> None:
+        for key in history.times:
+            total, players = self.problems.get(key, (0, 0))
+            self.problems[key] = (total + min(history.ratio(key), POOL_RATIO_CAP), players + 1)
+
+
+def rank_pool(tally: Tally) -> dict[str, list[Key]]:
+    """The problems players were slow on, hardest first."""
     ranked = sorted(
-        (-(sum(r) + PRIOR_PLAYERS) / (len(r) + PRIOR_PLAYERS), key) for key, r in ratios.items() if fmean(r) >= SLOW
+        (-(total + PRIOR_PLAYERS) / (players + PRIOR_PLAYERS), key)
+        for key, (total, players) in tally.problems.items()
+        if total / players >= SLOW
     )
     pool: dict[str, list[Key]] = {op: [] for op in OPS}
     for _, key in ranked:
@@ -114,7 +130,7 @@ class SharedPool:
     async def _rebuild(self) -> None:
         try:
             began = time.perf_counter()
-            ratios: dict[Key, list[float]] = defaultdict(list)
+            tally = Tally()
             async with SessionLocal() as session:
                 players = list(
                     (await session.execute(select(Game.user_id).where(Game.is_ranked.is_(True)).distinct())).scalars()
@@ -124,10 +140,9 @@ class SharedPool:
             for user_id in players:
                 async with SessionLocal() as session:
                     history = read_history(await recent_problems(session, user_id))
-                for key in history.times:
-                    ratios[key].append(history.ratio(key))
+                tally.add(history)
                 await asyncio.sleep(0)
-            self.problems = rank_pool(ratios)
+            self.problems = rank_pool(tally)
             self.built_at = utcnow()
             count = sum(len(keys) for keys in self.problems.values())
             took = (time.perf_counter() - began) * 1000
@@ -140,12 +155,15 @@ shared_pool = SharedPool()
 
 
 def training_lists(history: History, pool: dict[str, list[Key]]) -> dict:
-    """What the browser builds its rounds from. `own` holds every problem slower than the
-    player's usual, and `slow` marks those that were slow enough to come before the shared ones."""
+    """What the browser builds its rounds from. `own` holds problems slower than the player's
+    usual, and `slow` marks those that were slow enough to come before the shared ones; `slow_count`
+    is how many there are of them, sent or not."""
     own, shared = [], []
+    slow_count = dict.fromkeys(OPS, 0)
     for op in history.usual:
         keys = [key for key in history.times if key[0] == op and history.ratio(key) > 1]
         keys.sort(key=lambda key: (-history.ratio(key), key))
+        slow_count[op] = sum(history.ratio(key) >= SLOW for key in keys)
         own += [
             {"op": op, "a": a, "b": b, "ms": round(history.times[op, a, b]), "slow": history.ratio((op, a, b)) >= SLOW}
             for _, a, b in keys[:OWN_LIMIT]
@@ -155,6 +173,7 @@ def training_lists(history: History, pool: dict[str, list[Key]]) -> dict:
     return {
         "usual": {op: round(history.usual[op]) if op in history.usual else None for op in OPS},
         "needed": {op: max(0, MIN_SOLVED - history.solved[op]) for op in OPS},
+        "slow_count": slow_count,
         "own": own,
         "shared": shared,
     }

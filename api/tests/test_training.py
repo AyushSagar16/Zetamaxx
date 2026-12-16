@@ -3,11 +3,14 @@
 from datetime import timedelta
 
 import pytest
+from sqlalchemy import select, text
+from sqlalchemy.dialects import sqlite
 
 from app.db import SessionLocal
 from app.models import Game
 from app.services import training
-from app.services.training import SharedPool, rank_pool, read_history, training_lists
+from app.services.stats import ranked_games
+from app.services.training import SharedPool, Tally, rank_pool, read_history, training_lists
 from tests.conftest import auth
 from tests.helpers import add_game, utc
 
@@ -82,10 +85,37 @@ def test_an_operation_needs_twenty_solves():
     assert lists["own"] == [] and lists["shared"] == []
 
 
+def test_the_slow_count_is_not_cut_with_the_list():
+    history = read_history([ordinary("mul", 200), [solve("mul", 3, i, 2000) for i in range(120)]])
+    lists = training_lists(history, EMPTY)
+    assert len(lists["own"]) == training.OWN_LIMIT and lists["slow_count"] == {"add": 0, "sub": 0, "mul": 120, "div": 0}
+
+
+def tally(times: dict[tuple[int, int], list[int]]) -> Tally:
+    """Players whose usual multiplication takes 1s, and what each of them took for some problems."""
+    result = Tally()
+    for player in range(max(len(ms) for ms in times.values())):
+        own = [solve("mul", a, b, ms[player]) for (a, b), ms in times.items() if player < len(ms)]
+        result.add(read_history([ordinary("mul", 41), own]))
+    return result
+
+
 def test_pool_ranks_several_players_over_one():
-    pool = rank_pool({("mul", 1, 1): [3.0], ("mul", 2, 2): [2.5] * 6, ("mul", 3, 3): [1.4] * 9, ("add", 4, 4): [1.5]})
-    assert pool["mul"] == [("mul", 2, 2), ("mul", 1, 1)]
-    assert pool["add"] == [("add", 4, 4)]
+    pool = rank_pool(tally({(1, 1): [3000], (4, 4): [9000], (2, 2): [2500] * 6, (3, 3): [1400] * 9}))
+    # Not even an answer that took nine times as long as usual outranks six slow players.
+    assert pool["mul"] == [("mul", 2, 2), ("mul", 1, 1), ("mul", 4, 4)]
+
+
+def test_one_distracted_player_does_not_make_a_problem_hard():
+    assert rank_pool(tally({(6, 7): [9000, 1000, 1000, 1000, 1000, 1000]}))["mul"] == []
+
+
+async def test_a_players_latest_games_are_found_by_their_own_index(make_user):
+    query = select(Game.problems).where(*ranked_games("x")).order_by(Game.finished_at.desc()).limit(50)
+    sql = str(query.compile(dialect=sqlite.dialect(), compile_kwargs={"literal_binds": True}))
+    async with SessionLocal() as session:
+        plan = (await session.execute(text(f"EXPLAIN QUERY PLAN {sql}"))).all()
+    assert "ix_games_user_ranked_finished" in plan[0][3]
 
 
 def test_shared_problems_leave_out_what_the_player_solved_before_the_limit():

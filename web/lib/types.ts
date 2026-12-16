@@ -184,11 +184,13 @@ export type AdminActivity = { range: AdminRange; days: AdminDay[] };
 
 /** What a training session is made from (GET /api/training). `usual` is the player's median time
  *  for an operation, null until they have solved enough of it in ranked games; `needed` is how many
- *  more that takes. `own` are problems slower than that, with the time they took in games; the
- *  `slow` ones come before the `shared` ones, which other players were slow on. */
+ *  more that takes. `own` are problems slower than that, with the time they took in games, 100 of an
+ *  operation at most; the `slow` ones come before the `shared` ones, which other players were slow
+ *  on. `slow_count` is how many slow ones the player has in all. */
 export type TrainingLists = {
   usual: Record<Op, number | null>;
   needed: Record<Op, number>;
+  slow_count: Record<Op, number>;
   own: { op: Op; a: number; b: number; ms: number; slow: boolean }[];
   shared: { op: Op; a: number; b: number }[];
 };

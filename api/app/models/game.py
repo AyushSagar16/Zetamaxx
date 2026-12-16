@@ -58,6 +58,8 @@ class Game(Base):
 
     __table_args__ = (
         Index("ix_games_user_finished", "user_id", finished_at.desc()),
+        # Without this one SQLite reads everybody's ranked games to find one player's latest.
+        Index("ix_games_user_ranked_finished", "user_id", "is_ranked", finished_at.desc()),
         Index("ix_games_user_local_date", "user_id", "local_date"),
         Index("ix_games_ranked_finished", "is_ranked", finished_at.desc()),
     )
