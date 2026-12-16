@@ -69,7 +69,8 @@ export class TrainingEngine {
   }
 
   /** The next round: the player's slowest problems, then shared ones they have not had, drawn at
-   *  random, then the rest of their slow ones and their next slowest. With all of those used up, everything comes round again. */
+   *  random, then the rest of their slow ones and their next slowest. When
+   *  those run out, the ones already used come round again. */
   private round(): TrainingProblem[] {
     const left = (problems: TrainingProblem[]) => problems.filter((p) => !this.done.has(keyOf(p)));
     const unseen = this.shared.filter((p) => !this.had.has(keyOf(p)));
@@ -80,8 +81,9 @@ export class TrainingEngine {
       ...slow.slice(SLOW_PER_ROUND),
       ...left(this.nextSlowest),
     ];
-    const problems = fresh.length > 0 ? fresh : shuffled([...this.slow, ...this.shared, ...this.nextSlowest], this.random);
-    return shuffled(problems.slice(0, ROUND_SIZE), this.random);
+    // What has had its turn, or is up to speed, only fills a round that would otherwise be short.
+    const used = [...this.slow, ...this.shared, ...this.nextSlowest].filter((p) => !fresh.includes(p));
+    return shuffled([...fresh, ...shuffled(used, this.random)].slice(0, ROUND_SIZE), this.random);
   }
 
   private next(last: TrainingProblem | null): TrainingProblem {

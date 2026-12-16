@@ -78,6 +78,16 @@ describe("training rounds", () => {
     expect(played).toHaveLength(50);
   });
 
+  it("brings back used problems rather than repeat the last few that are still slow", () => {
+    const engine = start(lists({ own: many(20, (i) => own("mul", 10 + i, 4000)) }));
+    const clock = { now: 0 };
+    const quick = (p: TrainingProblem) => (p.b === 10 ? 5000 : 1000); // all but one are up to speed
+    play(engine, ROUND_SIZE, quick, clock);
+    const second = names(play(engine, ROUND_SIZE, quick, clock));
+    expect(new Set(second).size).toBe(ROUND_SIZE);
+    expect(second).toContain("12 × 10");
+  });
+
   it("never shows a problem twice in a row", () => {
     for (let seed = 0; seed < 50; seed++) {
       const played = names(play(start(lists({ own: slow.slice(0, 2) }), OPS, seed), 40, 5000));
