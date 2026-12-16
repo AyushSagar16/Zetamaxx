@@ -2,7 +2,7 @@
 
 import { ClerkLoading, Show, UserButton, useAuth } from "@clerk/nextjs";
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 import { forgetAccount, rememberAccount } from "@/lib/accountHint";
 import { accountButtonAppearance } from "@/lib/clerkAppearance";
 import { useMe } from "@/lib/hooks";
@@ -70,42 +70,25 @@ function AccountPlaceholder({ signedIn = false }: { signedIn?: boolean }) {
   );
 }
 
-/** Keeps what the browser remembers in step with what is on screen: the account button's name
- *  and width once it is there, and nothing once Clerk says nobody is signed in. */
+/** Keeps what the browser remembers in step with who is signed in. */
 function useAccountMemory(username: string | undefined) {
-  const slot = useRef<HTMLSpanElement>(null);
   const { isLoaded, isSignedIn } = useAuth();
   useEffect(() => {
     if (isLoaded && !isSignedIn) forgetAccount();
-  }, [isLoaded, isSignedIn]);
-  useEffect(() => {
-    const element = slot.current;
-    if (!element || !username) return;
-    // Only the real button counts (the placeholder has no <button> in it). It arrives a moment
-    // after this runs, and its width can still settle, so both are watched.
-    const record = () => {
-      if (element.querySelector("button")) rememberAccount(username, element.getBoundingClientRect().width);
-    };
-    record();
-    const resized = new ResizeObserver(record);
-    resized.observe(element);
-    const changed = new MutationObserver(record);
-    changed.observe(element, { childList: true, subtree: true });
-    return () => {
-      resized.disconnect();
-      changed.disconnect();
-    };
-  }, [username, isSignedIn]);
-  return slot;
+    else if (username) rememberAccount(username);
+  }, [isLoaded, isSignedIn, username]);
 }
 
 // Space before the account chip (or "Sign in"). The settings button has its own padding around
 // the icon, so next to it a small gap is enough.
 const ACCOUNT_GAP = "ml-0.5";
 
+/** A page in the header. Closer together on a phone, where the username needs the room. */
+const NAV_LINK = cn(buttonVariants({ variant: "ghost" }), "h-9 px-2 max-sm:px-1.5");
+
 export function Header() {
   const { me } = useMe();
-  const accountSlot = useAccountMemory(me?.username);
+  useAccountMemory(me?.username);
   const custom = !isStandard(useSettings());
   return (
     <header className="site-header border-b border-border bg-bg">
@@ -118,10 +101,10 @@ export function Header() {
           <span className="max-[350px]:sr-only in-data-account:max-[500px]:sr-only">zetamaxx</span>
         </Link>
         <nav className="flex items-center gap-0.5 text-sm" aria-label="Main">
-          <Link href="/challenge" title="Start a 1v1" className={cn(buttonVariants({ variant: "ghost" }), "h-9 px-2")}>
+          <Link href="/challenge" title="Start a 1v1" className={NAV_LINK}>
             1v1
           </Link>
-          <Link href="/train" title="Train your slow problems" className={cn(buttonVariants({ variant: "ghost" }), "h-9 px-2")}>
+          <Link href="/train" title="Train your slow problems" className={NAV_LINK}>
             Train
           </Link>
           <Button
@@ -140,7 +123,7 @@ export function Header() {
           </Button>
           <ThemeToggle />
           <Show when="signed-in">
-            <span ref={accountSlot} className={cn(ACCOUNT_GAP, "flex h-11 items-center")}>
+            <span className={cn(ACCOUNT_GAP, "flex h-11 items-center")}>
               {/* The avatar menu is the signed-in navigation: profile, account, sign out. */}
               {me ? (
                 <UserButton appearance={accountButtonAppearance(me.username)} fallback={<AccountPlaceholder signedIn />}>

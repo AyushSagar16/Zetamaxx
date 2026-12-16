@@ -363,8 +363,8 @@
 
 /* The account placeholder in the header, shown until Clerk says who is signed in
    (components/Header.tsx). A script in <head> marks <html> with data-account when a player was
-   last signed in on this browser, with their account button's width and their name
-   (lib/accountHint.ts). The placeholder is then that button's exact size with the name on it;
+   last signed in on this browser, with their name (lib/accountHint.ts). The placeholder is then
+   drawn as their account button is (lib/clerkAppearance.ts), so it comes out the same size;
    otherwise it is the size of "Sign in". Either way the settings button beside it stays put. */
 .account-wait-chip {
   display: none;
@@ -382,10 +382,6 @@
 .account-wait-chip[data-signed-in],
 html[data-account] .account-wait-chip {
   display: flex;
-}
-
-html[data-account] .account-wait-chip {
-  width: var(--account-width);
 }
 
 html[data-account] .account-wait-guest,
@@ -410,7 +406,7 @@ html[data-account] .account-wait-guest,
 
 @media (width < 500px) {
   :root {
-    --account-name-room: calc(100vw - 306px);
+    --account-name-room: calc(100vw - 298px);
   }
 }
 
