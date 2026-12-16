@@ -66,10 +66,10 @@ export function TrainingReport({ report, onAgain }: { report: Report; onAgain: (
         </FormHeading>
 
         <div className="mt-6 flex gap-3">
-          <Button variant="primary" autoFocus onClick={onAgain} aria-keyshortcuts="Enter" data-testid="train-again">
+          <Button variant="primary" className="h-11 flex-1" autoFocus onClick={onAgain} aria-keyshortcuts="Enter" data-testid="train-again">
             Train again <EnterIcon />
           </Button>
-          <Link href="/" className={buttonVariants({ variant: "secondary" })}>
+          <Link href="/" className={cn(buttonVariants({ variant: "secondary" }), "h-11 flex-1")}>
             Play a game
           </Link>
         </div>
