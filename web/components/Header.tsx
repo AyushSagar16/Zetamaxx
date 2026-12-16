@@ -121,6 +121,9 @@ export function Header() {
           <Link href="/challenge" title="Start a 1v1" className={cn(buttonVariants({ variant: "ghost" }), "h-9 px-2")}>
             1v1
           </Link>
+          <Link href="/train" title="Train your slow problems" className={cn(buttonVariants({ variant: "ghost" }), "h-9 px-2")}>
+            Train
+          </Link>
           <Button
             variant="ghost"
             size="icon"

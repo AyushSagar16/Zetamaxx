@@ -66,7 +66,17 @@ export function accountButtonAppearance(username: string | undefined) {
         fontWeight: 500,
         // No outline at rest; a faint fill shows it is a button on hover and while the menu is open.
         "&:hover, &[aria-expanded='true']": { background: "color-mix(in oklab, var(--text) 6%, transparent)" },
-        "&::before": username ? { content: `"${username}"`, order: 1 } : { content: "none" },
+        "&::before": username
+          ? {
+              content: `"${username}"`,
+              order: 1,
+              // No wider than the header has room for (globals.css): a long name is cut short.
+              maxWidth: "var(--account-name-room)",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+            }
+          : { content: "none" },
         "&::after": {
           content: '""',
           order: 2,

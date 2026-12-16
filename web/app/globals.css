@@ -396,6 +396,28 @@ html[data-account] .account-wait-guest,
 /* With a name to show, the name and the chevron as the real button draws them; without one, a grey bar. */
 .account-wait-name::before {
   content: var(--account-name, "");
+  display: block;
+  max-width: var(--account-name-room);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* The room the header has for a player's name: the window less everything else in the row (the
+   site's name too, above 500px; see Header.tsx). On the narrowest screens the name is left out. */
+:root {
+  --account-name-room: calc(100vw - 390px);
+}
+
+@media (width < 500px) {
+  :root {
+    --account-name-room: calc(100vw - 306px);
+  }
+}
+
+@media (width < 350px) {
+  :root {
+    --account-name-room: 0px;
+  }
 }
 
 .account-wait-chevron {
