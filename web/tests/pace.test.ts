@@ -25,7 +25,7 @@ describe("gamePace", () => {
     expect(flags(2000, 2100, 2200, 2300, 2400)).toEqual([null, null, null, null, null]);
     expect(flags(500, 2000, 9000)).toEqual([null, null, null]);
     expect(flags(500, 2000, 2000, 9000)).toEqual([null, null, null, null]);
-    expect(gamePace([])).toEqual({ problems: [], median: 0, slowFrom: null, fastUpTo: null });
+    expect(gamePace([])).toEqual({ problems: [], median: 0 });
   });
 
   it("numbers the problems in the order they were played", () => {

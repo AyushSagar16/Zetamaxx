@@ -26,7 +26,7 @@ const BAR: Record<"slow" | "fast" | "usual", string> = { slow: "bg-danger", fast
  *  the bars is the game's median time; the problems far from it either way are flagged. */
 export function ProblemTimes({ problems: solved }: { problems: SolvedProblem[] }) {
   const [order, setOrder] = useState<(typeof ORDERS)[number]["value"]>("played");
-  const { problems, median, slowFrom, fastUpTo } = gamePace(solved);
+  const { problems, median } = gamePace(solved);
   const longest = Math.max(1, Math.min(median * LONGEST_BAR, Math.max(...problems.map((p) => p.ms))));
   const along = (ms: number) => `${Math.min(100, (ms / longest) * 100)}%`;
   const textOf = (p: SolvedProblem) => [displayProblem(p.op, p.a, p.b), `= ${answerOf(p.op, p.a, p.b)}`] as const;
@@ -39,10 +39,7 @@ export function ProblemTimes({ problems: solved }: { problems: SolvedProblem[] }
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
         <div className="nums text-sm">
           <h2 className="font-medium">Problems</h2>
-          <p className="mt-0.5 text-muted">
-            Median {formatMs(median)}
-            {slowFrom !== null && `, slow from ${formatMs(slowFrom)}, fast up to ${formatMs(fastUpTo)}`}
-          </p>
+          <p className="mt-0.5 text-muted">Median {formatMs(median)}</p>
         </div>
         <Segmented label="Order of the problems" value={order} options={ORDERS} onChange={setOrder} />
       </div>

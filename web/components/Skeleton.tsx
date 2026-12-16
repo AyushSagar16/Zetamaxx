@@ -140,7 +140,7 @@ export function ResultSkeleton() {
         <div className="mb-3 mt-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 text-sm">
           <div>
             <p className="font-medium">Problems</p>
-            <Skeleton className="mt-1.5 h-4 w-64" />
+            <Skeleton className="mt-1.5 h-4 w-24" />
           </div>
           <Skeleton className="h-8 w-43" />
         </div>
