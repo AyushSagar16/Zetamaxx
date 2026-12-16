@@ -384,8 +384,8 @@ holds its invite link, who is shown a preview (below).
   many more it takes. A signed-out visitor is asked to sign up: without a usual time, training
   would be little different from a custom game.
 - A round is 20 problems, filled in this order: the player's own slow ones (1.5 times the usual or
-  more, slowest first), random picks from the shared pool, then their next slowest (anything over
-  the usual), so that rounds fill up even with one player on the site. Rounds follow each other
+  more, slowest first, 12 at most so that there is always something new), random picks from the
+  shared pool, the rest of their slow ones, then their next slowest (anything over the usual), so that rounds fill up even with one player on the site. Rounds follow each other
   with no break until Escape or "Finish", and the player is never told of them. An own problem solved at the usual speed sits out the
   rest of the session.
 - **The shared pool** is what other players were slow on, each against their own usual, ranked so

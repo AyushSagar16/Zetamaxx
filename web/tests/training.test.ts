@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { formatDuration } from "@/lib/format";
 import { mulberry32 } from "@/lib/prng";
 import { OPS, type Op } from "@/lib/settings";
-import { ROUND_SIZE, TrainingEngine, trainable, trainingReport, type TrainingProblem } from "@/lib/training";
+import { ROUND_SIZE, SLOW_PER_ROUND, TrainingEngine, trainable, trainingReport, type TrainingProblem } from "@/lib/training";
 import type { TrainingLists } from "@/lib/types";
 
 const own = (op: Op, b: number, ms: number) => ({ op, a: 12, b, ms, slow: ms >= 3000 });
@@ -44,8 +44,15 @@ describe("training rounds", () => {
     expect(round.filter((p) => p.before === null)).toHaveLength(12);
   });
 
-  it("takes the slowest 20 when there are more", () => {
+  it("leaves room for shared problems when the player has many slow ones", () => {
     const round = play(start(lists({ own: many(30, (i) => own("mul", i + 2, 3000 + i)), shared })), ROUND_SIZE, 5000);
+    const mine = round.filter((p) => p.before !== null);
+    expect(mine).toHaveLength(SLOW_PER_ROUND);
+    expect(Math.min(...mine.map((p) => p.before!))).toBe(3018); // the slowest 12 of the 30
+  });
+
+  it("fills the round with the player's slow problems when there is nothing to share", () => {
+    const round = play(start(lists({ own: [...many(30, (i) => own("mul", i + 2, 3000 + i)), ...nextSlowest] })), ROUND_SIZE, 5000);
     expect(Math.min(...round.map((p) => p.before!))).toBe(3010);
   });
 

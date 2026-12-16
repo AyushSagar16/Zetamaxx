@@ -8,6 +8,9 @@ import { OPS } from "./settings";
 import type { TrainingLists } from "./types";
 
 export const ROUND_SIZE = 20;
+/** How many of a round may be the player's own slow problems while there are shared ones to mix in:
+ *  otherwise someone with many would have the same 20 over and over. */
+export const SLOW_PER_ROUND = 12;
 const REPORT_LINES = 5;
 
 /** `before` is the player's own time in games; null for a shared problem, which is new to them. */
@@ -65,12 +68,18 @@ export class TrainingEngine {
     this.current = this.next(null);
   }
 
-  /** The next round: the player's slow problems, then shared ones they have not had, drawn at
-   *  random, then their next slowest. With all of those used up, everything comes round again. */
+  /** The next round: the player's slowest problems, then shared ones they have not had, drawn at
+   *  random, then the rest of their slow ones and their next slowest. With all of those used up, everything comes round again. */
   private round(): TrainingProblem[] {
     const left = (problems: TrainingProblem[]) => problems.filter((p) => !this.done.has(keyOf(p)));
     const unseen = this.shared.filter((p) => !this.had.has(keyOf(p)));
-    const fresh = [...left(this.slow), ...shuffled(unseen, this.random), ...left(this.nextSlowest)];
+    const slow = left(this.slow);
+    const fresh = [
+      ...slow.slice(0, SLOW_PER_ROUND),
+      ...shuffled(unseen, this.random),
+      ...slow.slice(SLOW_PER_ROUND),
+      ...left(this.nextSlowest),
+    ];
     const problems = fresh.length > 0 ? fresh : shuffled([...this.slow, ...this.shared, ...this.nextSlowest], this.random);
     return shuffled(problems.slice(0, ROUND_SIZE), this.random);
   }
