@@ -113,7 +113,7 @@ export function TrainingReport({ report, onAgain, onChange }: { report: Report; 
         </Section>
 
         <ProblemLines title="Most improved" lines={report.improved} note={was} />
-        <ProblemLines title="Still slow" lines={report.stillSlow} note={was}>
+        <ProblemLines title="Slowest this time" lines={report.slowest} note={was}>
           {({ now, usual }) => <span className="text-muted max-[374px]:hidden">{(now / usual).toFixed(1)}× usual</span>}
         </ProblemLines>
       </div>

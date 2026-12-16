@@ -142,24 +142,24 @@ describe("training report", () => {
     const report = trainingReport([{ problem: p, ms: 9000 }, { problem: p, ms: 3000 }, { problem: p, ms: null }], usual);
     expect(report).toMatchObject({ solved: 3, totalMs: 12_000, ops: [{ op: "mul", solved: 3, usual: 2000, now: 3000 }] });
     expect(report.improved.map((line) => line.now)).toEqual([3000]);
-    expect(report.stillSlow.map((line) => line.now)).toEqual([3000]);
+    expect(report.slowest.map((line) => line.now)).toEqual([3000]);
   });
 
-  it("never lists a new problem as improved, but can as still slow", () => {
+  it("never lists a new problem as improved, but can among the slowest", () => {
     const report = trainingReport([{ problem: problem(86, null), ms: 7000 }, { problem: problem(9, 6000), ms: 1500 }], usual);
     expect(report.improved.map((line) => line.problem.b)).toEqual([9]);
-    expect(report.stillSlow.map((line) => line.problem.b)).toEqual([86]);
+    expect(report.slowest.map((line) => line.problem.b)).toEqual([86]);
   });
 
-  it("calls a problem still slow only from 1.5 times the usual", () => {
+  it("lists a problem as slowest only from 1.5 times the usual", () => {
     const report = trainingReport([{ problem: problem(8, 6000), ms: 2999 }, { problem: problem(9, 6000), ms: 3000 }], usual);
-    expect(report.stillSlow.map((line) => line.problem.b)).toEqual([9]);
+    expect(report.slowest.map((line) => line.problem.b)).toEqual([9]);
   });
 
   it("stays short however long the session, with the extremes first", () => {
     const report = trainingReport(many(200, (i) => ({ problem: problem(i, 10_000), ms: 3000 + i })), usual);
     expect(report.improved.map((line) => line.now)).toEqual([3000, 3001, 3002, 3003, 3004]);
-    expect(report.stillSlow.map((line) => line.now)).toEqual([3199, 3198, 3197, 3196, 3195]);
+    expect(report.slowest.map((line) => line.now)).toEqual([3199, 3198, 3197, 3196, 3195]);
   });
 
   it("has no time for an operation whose answers were not timed", () => {

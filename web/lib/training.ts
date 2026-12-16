@@ -131,7 +131,7 @@ export type TrainingReport = {
   /** One for each operation that came up. `now` is the median, as the usual time is; null if nothing was timed. */
   ops: { op: Op; solved: number; usual: number; now: number | null }[];
   improved: TrainingLine[];
-  stillSlow: TrainingLine[];
+  slowest: TrainingLine[];
 };
 
 function median(values: number[]): number | null {
@@ -162,6 +162,6 @@ export function trainingReport(solves: TrainingSolve[], usual: TrainingLists["us
     })),
     // Only the player's own problems have an earlier time to have improved on.
     improved: lines.filter((line) => line.problem.before !== null && gain(line) < 1).sort((x, y) => gain(x) - gain(y)).slice(0, REPORT_LINES),
-    stillSlow: lines.filter((line) => slowness(line) >= SLOW).sort((x, y) => slowness(y) - slowness(x)).slice(0, REPORT_LINES),
+    slowest: lines.filter((line) => slowness(line) >= SLOW).sort((x, y) => slowness(y) - slowness(x)).slice(0, REPORT_LINES),
   };
 }
