@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { NarrowPage, TitledCard } from "@/components/layout";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { EnterIcon } from "@/components/ui/icons";
 import { formatDuration, formatMs, signed } from "@/lib/format";
 import { OP_LABELS } from "@/lib/settings";
 import type { TrainingLine, TrainingReport as Report } from "@/lib/training";
@@ -51,8 +52,8 @@ export function TrainingReport({ report, onAgain }: { report: Report; onAgain: (
         </header>
 
         <div className="mt-6 flex justify-center gap-3">
-          <Button variant="primary" autoFocus onClick={onAgain} data-testid="train-again">
-            Train again
+          <Button variant="primary" autoFocus onClick={onAgain} aria-keyshortcuts="Enter" data-testid="train-again">
+            Train again <EnterIcon />
           </Button>
           <Link href="/" className={buttonVariants({ variant: "secondary" })}>
             Play a game

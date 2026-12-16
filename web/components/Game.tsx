@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { GameEngine, type SolvedProblem } from "@/lib/engine";
+import { isOtherControl } from "@/lib/keys";
 import { onLateEvent, submitFinish, type SaveOutcome } from "@/lib/pending";
 import { readSettings, saveHideScore, saveHideTimer, useClassic, useHideScore, useHideTimer, useSettings } from "@/lib/prefs";
 import { prefetchTicket, requestTicket, takeReadyTicket, type Ticket } from "@/lib/session";
@@ -13,6 +14,7 @@ import { setSettingsOpen, settingsWereSaved, useSettingsOpen } from "@/lib/setti
 import { digitsOnly, displaySeconds } from "@/lib/timer";
 import { BestBadge } from "./BestBadge";
 import { Button } from "@/components/ui/button";
+import { EnterIcon } from "@/components/ui/icons";
 import { Kbd } from "@/components/ui/kbd";
 import { FinalScore, ResultsDetails, ResultsMode } from "./Results";
 import { HideToggle } from "./HideToggle";
@@ -40,27 +42,6 @@ type View = {
   save: SaveState;
 };
 
-/** The Enter key's symbol, as a hint that Enter plays again. */
-function EnterIcon() {
-  return (
-    <svg
-      width="14"
-      height="14"
-      viewBox="0 0 16 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-      className="opacity-70"
-    >
-      <path d="M13 3.5v4a2 2 0 0 1-2 2H3.5" />
-      <path d="M6 7 3.5 9.5 6 12" />
-    </svg>
-  );
-}
-
 function startingView(settings: GameSettings): View {
   return {
     phase: "starting",
@@ -77,10 +58,6 @@ function startingView(settings: GameSettings): View {
 
 function readyView(settings: GameSettings): View {
   return { ...startingView(settings), phase: "ready" };
-}
-
-function isOtherControl(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && target.closest("button, a, input, select, textarea") !== null;
 }
 
 function SaveStatus({ save }: { save: SaveState }) {

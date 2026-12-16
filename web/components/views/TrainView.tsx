@@ -14,11 +14,14 @@ import { FORM_WIDTH, FormHeading } from "@/components/views/NewChallengeView";
 import { ErrorNote, NarrowPage } from "@/components/layout";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { EnterIcon } from "@/components/ui/icons";
 import { Label } from "@/components/ui/label";
 import { api, errorMessage } from "@/lib/api";
 import { useMe } from "@/lib/hooks";
+import { isOtherControl } from "@/lib/keys";
 import { saveSettings, saveTrainingOp, useSettings, useTrainingOps } from "@/lib/prefs";
 import { OPS, OP_LABELS, STANDARD, isStandard } from "@/lib/settings";
+import { useSettingsOpen } from "@/lib/settingsDialog";
 import { TrainingEngine, trainable, trainingReport, type TrainingReport as Report } from "@/lib/training";
 import type { TrainingLists } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -180,8 +183,8 @@ function Start({ lists, onStart }: { lists: TrainingLists; onStart: () => void }
               )
             }
           >
-            <Button type="submit" variant="primary" autoFocus className={ACTION} disabled={!ready} data-testid="start-training">
-              Start training
+            <Button type="submit" variant="primary" autoFocus className={ACTION} disabled={!ready} aria-keyshortcuts="Enter" data-testid="start-training">
+              Start training <EnterIcon />
             </Button>
           </ActionBar>
         )}
@@ -195,6 +198,7 @@ type Phase = { name: "start" } | { name: "training"; engine: TrainingEngine; lis
 function Training({ username }: { username: string }) {
   const query = useQuery({ queryKey: ["training", username], queryFn: () => api<TrainingLists>("/training") });
   const chosen = useTrainingOps();
+  const settingsOpen = useSettingsOpen();
   const [phase, setPhase] = useState<Phase>({ name: "start" });
 
   // The page stays mounted, hidden, after it is left (Cache Components): a session cut short by
@@ -211,6 +215,19 @@ function Training({ username }: { username: string }) {
     // The session keeps the lists it started with, whatever is fetched meanwhile.
     flushSync(() => setPhase({ name: "training", engine: new TrainingEngine(lists, ops, performance.now()), lists }));
   }
+
+  // Enter starts a session from anywhere on the page, not only while the button has the focus.
+  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== "Enter" || event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+    if (phase.name === "training" || settingsOpen || !query.data || isOtherControl(event.target)) return;
+    event.preventDefault();
+    start(query.data);
+  });
+  useEffect(() => {
+    const handler = (event: KeyboardEvent) => onKeyDown(event);
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, []);
 
   if (phase.name === "training") {
     const { engine, lists } = phase;
