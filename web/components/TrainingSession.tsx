@@ -84,9 +84,11 @@ export function TrainingSession({ engine, onFinish }: { engine: TrainingEngine; 
             ref={inputRef}
             onInput={onInput}
             onBlur={(event) => {
-              // Keep typing focus unless the player tabbed to Finish.
+              // Keep typing focus, unless something else has it: Finish, or a field in a window over the page.
               if (settingsOpen || event.relatedTarget === finishRef.current) return;
-              requestAnimationFrame(() => inputRef.current?.focus());
+              requestAnimationFrame(() => {
+                if (document.activeElement === document.body) inputRef.current?.focus();
+              });
             }}
             autoFocus
             inputMode="numeric"

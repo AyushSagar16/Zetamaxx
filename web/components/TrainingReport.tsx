@@ -9,6 +9,7 @@ import { FORM_WIDTH, FormHeading } from "@/components/views/NewChallengeView";
 import { formatDuration, formatMs, signed } from "@/lib/format";
 import { OP_LABELS } from "@/lib/settings";
 import type { TrainingLine, TrainingReport as Report } from "@/lib/training";
+import { useActionFocus } from "@/lib/useActionFocus";
 import { cn } from "@/lib/utils";
 
 /** A time against the usual one: "−0.60s", green when faster and red when slower. */
@@ -17,13 +18,16 @@ function Difference({ now, usual }: { now: number; usual: number }) {
   return <span className={seconds < 0 ? "text-ahead" : seconds > 0 ? "text-danger" : "text-muted"}>{signed(seconds, 2)}s</span>;
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
   const id = useId();
   return (
     <section className="mt-10" aria-labelledby={id}>
-      <h2 id={id} className="text-sm text-muted">
-        {title}
-      </h2>
+      <div className="flex items-center justify-between gap-4">
+        <h2 id={id} className="text-sm text-muted">
+          {title}
+        </h2>
+        {aside}
+      </div>
       {children}
     </section>
   );
@@ -57,7 +61,8 @@ const was = ({ problem }: TrainingLine) => (problem.before === null ? "new to yo
 /** What a training session came to, against the player's usual times in ranked games. It lies on the
  *  page in lines, as the page before the session does. The times by operation are the result, so
  *  they are the large figures. It is about as long after two hundred problems as after twenty. */
-export function TrainingReport({ report, onAgain }: { report: Report; onAgain: () => void }) {
+export function TrainingReport({ report, onAgain, onChange }: { report: Report; onAgain: () => void; /** Back to the choice of operations. */ onChange: () => void }) {
+  const action = useActionFocus();
   return (
     <NarrowPage fromTop className={cn(FORM_WIDTH, "pb-10")}>
       <div className="fade-in" data-testid="training-report">
@@ -66,7 +71,16 @@ export function TrainingReport({ report, onAgain }: { report: Report; onAgain: (
         </FormHeading>
 
         <div className="mt-6 flex gap-3">
-          <Button variant="primary" className="h-11 flex-1" autoFocus onClick={onAgain} aria-keyshortcuts="Enter" data-testid="train-again">
+          <Button
+            variant="primary"
+            className="h-11 flex-1"
+            ref={action}
+            onClick={onAgain}
+            // Enter still held down from pressing Finish must not skip the report.
+            onKeyDown={(event) => event.repeat && event.preventDefault()}
+            aria-keyshortcuts="Enter"
+            data-testid="train-again"
+          >
             Train again <EnterIcon />
           </Button>
           <Link href="/" className={cn(buttonVariants({ variant: "secondary" }), "h-11 flex-1")}>
@@ -74,7 +88,14 @@ export function TrainingReport({ report, onAgain }: { report: Report; onAgain: (
           </Link>
         </div>
 
-        <Section title="By operation">
+        <Section
+          title="By operation"
+          aside={
+            <Button variant="link" className="h-5 px-0" onClick={onChange}>
+              Change operations
+            </Button>
+          }
+        >
           <ul className="nums mt-3 divide-y divide-border border-y border-border">
             {report.ops.map(({ op, usual, now }) => (
               <li key={op} className="flex items-center justify-between gap-4 py-3">

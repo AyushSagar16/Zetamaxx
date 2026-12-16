@@ -14,10 +14,12 @@ export const SLOW_PER_ROUND = 12;
 const REPORT_LINES = 5;
 /** Times the usual: what counts as slow, as in SLOW in api/app/services/training.py. */
 const SLOW = 1.5;
+/** An answer this many times the usual was not timed on the problem: the player walked away. As there too. */
+const WALKED_AWAY = 10;
 
 /** `before` is the player's own time in games; null for a shared problem, which is new to them. */
 export type TrainingProblem = Problem & { before: number | null };
-/** `ms` is null when the answer could not be timed: the player had looked away. */
+/** `ms` is null when the answer could not be timed: the player had looked away, or left. */
 export type TrainingSolve = { problem: TrainingProblem; ms: number | null };
 
 const keyOf = (p: { op: Op; a: number; b: number }) => `${p.op} ${p.a} ${p.b}`;
@@ -108,9 +110,11 @@ export class TrainingEngine {
   submit(input: string, now: number): boolean {
     const problem = this.current;
     if (input !== String(problem.answer)) return false;
-    const ms = this.timed ? Math.round(now - this.shownAt) : null;
+    const usual = this.lists.usual[problem.op]!;
+    const took = Math.round(now - this.shownAt);
+    const ms = this.timed && took <= WALKED_AWAY * usual ? took : null;
     this.solved.push({ problem, ms });
-    if (problem.before !== null && ms !== null && ms <= this.lists.usual[problem.op]!) this.done.add(keyOf(problem));
+    if (problem.before !== null && ms !== null && ms <= usual) this.done.add(keyOf(problem));
     this.current = this.next(problem);
     this.shownAt = now;
     this.timed = true;

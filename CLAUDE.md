@@ -389,15 +389,15 @@ holds its invite link, who is shown a preview (below).
   with no break until Escape or "Finish", and the player is never told of them. An own problem solved at the usual speed sits out the
   rest of the session.
 - **The shared pool** is what other players were slow on, each against their own usual, ranked so
-  that several slow players outweigh one (`PRIOR_PLAYERS`). A player is never given a shared
+  that several slow players outweigh one (`PRIOR_PLAYERS`, and `POOL_RATIO_CAP` on each). A player is never given a shared
   problem they have already solved in those 50 games, which is what "New" in the report means. It
   is kept in the API's memory and rebuilt at most hourly, when someone opens the page: a
   background task, one player at a time with a turn for waiting requests in between. The old pool
   is served meanwhile; after a restart there is none until the first rebuild is done.
 - The report is the same length however long the session: a problem counts once, by its latest
   time. "Most improved" is against the player's own earlier time, so own problems only; "Still
-  slow" is against the usual, from the same 1.5 times (absent when nothing is). An answer is not timed if the tab was hidden or the settings window
-  open.
+  slow" is against the usual, from the same 1.5 times (absent when nothing is). An answer is not timed if the tab was hidden, the settings window
+  open, or it took over 10 times the usual. Leaving the page drops the report.
 - No cards on these pages: the start page and the report lie on the page in ruled lines, as a 1v1's
   pages do, and hang from the top. Only the signed-out page is centered.
 - The chosen operations are kept in `localStorage` (`zetamaxx.trainingOff.*`), apart from the
@@ -511,13 +511,14 @@ in CI, images shipped over SSH, then `scripts/deploy.sh` on the server starts th
 - The name on the header's account button is cut short to the room the row has for it
   (`--account-name-room` in `globals.css`, used by the button and its placeholder), and left out
   under 350px. Adding or removing anything in that row means changing those numbers.
-- The header's account placeholder is sized from what the browser remembers, so the settings
+- The header's account placeholder is the size of what will replace it, so the settings
   button beside it never moves while Clerk loads: `web/lib/accountHint.ts` keeps the last
-  signed-in username and the width of their account button in `localStorage`, a script in
-  `<head>` (`app/layout.tsx`, hence `suppressHydrationWarning` on `<html>`) puts them on `<html>`
-  before the first paint, and rules in `globals.css` size the placeholder from them. Nothing
-  remembered means the size of "Sign in". The header clears it whenever Clerk says nobody is
-  signed in. It is a layout hint only, never a sign that someone is signed in.
+  signed-in username in `localStorage`, a script in `<head>` (`app/layout.tsx`, hence
+  `suppressHydrationWarning` on `<html>`) puts it on `<html>` before the first paint, and rules in
+  `globals.css` draw the placeholder with the account button's own sizes (`lib/clerkAppearance.ts`:
+  change both together). Nothing remembered means the size of "Sign in". The header clears it
+  whenever Clerk says nobody is signed in. It is a layout hint only, never a sign that someone
+  is signed in.
 - Cache Components is on. A route with a dynamic URL part is a server `page.tsx` that wraps a client
   view in `<Suspense>`; the view reads the parameter with `useParams()`.
 - After adding or removing a route, run `npx next typegen` in `web/` if `tsc` complains about

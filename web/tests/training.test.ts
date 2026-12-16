@@ -13,6 +13,7 @@ function lists(part: Partial<TrainingLists> = {}): TrainingLists {
   return {
     usual: { add: 2000, sub: 2000, mul: 2000, div: 2000 },
     needed: { add: 0, sub: 0, mul: 0, div: 0 },
+    slow_count: { add: 0, sub: 0, mul: 0, div: 0 },
     own: [],
     shared: [],
     ...part,
@@ -122,6 +123,13 @@ describe("training answers", () => {
     engine.submit("108", 1000);
     engine.submit("108", 2500);
     expect(engine.solved.map((s) => s.ms)).toEqual([null, 1500]);
+  });
+
+  it("does not time an answer the player walked away from", () => {
+    const engine = start(lists({ own: [own("mul", 9, 4000)] }));
+    engine.submit("108", 20_001); // the usual is 2s
+    engine.submit("108", 40_001);
+    expect(engine.solved.map((s) => s.ms)).toEqual([null, 20_000]);
   });
 });
 

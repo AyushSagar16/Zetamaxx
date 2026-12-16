@@ -18,6 +18,7 @@ import { EnterIcon } from "@/components/ui/icons";
 import { Label } from "@/components/ui/label";
 import { api, errorMessage } from "@/lib/api";
 import { useMe } from "@/lib/hooks";
+import { useActionFocus } from "@/lib/useActionFocus";
 import { isOtherControl } from "@/lib/keys";
 import { saveSettings, saveTrainingOp, useSettings, useTrainingOps } from "@/lib/prefs";
 import { OPS, OP_LABELS, STANDARD, isStandard } from "@/lib/settings";
@@ -133,6 +134,7 @@ function PlayRanked() {
 /** The operations, one to a line: a box to tick and how many slow problems the player has, or how
  *  far a locked one has to go. */
 function Start({ lists, onStart }: { lists: TrainingLists; onStart: () => void }) {
+  const action = useActionFocus();
   const chosen = useTrainingOps();
   const unlocked = OPS.filter((op) => lists.usual[op] !== null);
   const picked = unlocked.filter((op) => chosen.includes(op));
@@ -152,7 +154,7 @@ function Start({ lists, onStart }: { lists: TrainingLists; onStart: () => void }
         <ul className="mt-3 divide-y divide-border border-y border-border" aria-labelledby="training-operations">
           {OPS.map((op) => {
             const locked = lists.usual[op] === null;
-            const slow = lists.own.filter((p) => p.op === op && p.slow).length;
+            const slow = lists.slow_count[op];
             return (
               <li key={op} className="flex min-h-13 flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
                 <Label className={cn(CHECK_LABEL, locked && "text-muted")}>
@@ -183,7 +185,7 @@ function Start({ lists, onStart }: { lists: TrainingLists; onStart: () => void }
               )
             }
           >
-            <Button type="submit" variant="primary" autoFocus className={ACTION} disabled={!ready} aria-keyshortcuts="Enter" data-testid="start-training">
+            <Button type="submit" variant="primary" ref={action} className={ACTION} disabled={!ready} aria-keyshortcuts="Enter" data-testid="start-training">
               Start training <EnterIcon />
             </Button>
           </ActionBar>
@@ -202,9 +204,9 @@ function Training({ username }: { username: string }) {
   const [phase, setPhase] = useState<Phase>({ name: "start" });
 
   // The page stays mounted, hidden, after it is left (Cache Components): a session cut short by
-  // leaving is dropped, so that coming back begins at the start. A report stays.
+  // leaving is dropped, as is a report, so that coming back begins at the start.
   const leave = useEffectEvent(() => {
-    if (phase.name === "training") setPhase({ name: "start" });
+    if (phase.name !== "start") setPhase({ name: "start" });
   });
   useEffect(() => () => leave(), []);
 
@@ -238,7 +240,12 @@ function Training({ username }: { username: string }) {
       />
     );
   }
-  if (query.isError) {
+  // The report needs nothing more from the server, and lists that did arrive are still good when
+  // fetching them again fails.
+  if (phase.name === "report") {
+    return <TrainingReport report={phase.report} onAgain={() => query.data && start(query.data)} onChange={() => setPhase({ name: "start" })} />;
+  }
+  if (query.isError && !query.data) {
     return (
       <StartPage>
         <ErrorNote>{errorMessage(query.error)}</ErrorNote>
@@ -250,7 +257,6 @@ function Training({ username }: { username: string }) {
   }
   if (!query.data) return <StartSkeleton />;
   const lists = query.data;
-  if (phase.name === "report") return <TrainingReport report={phase.report} onAgain={() => start(lists)} />;
   return <Start lists={lists} onStart={() => start(lists)} />;
 }
 
