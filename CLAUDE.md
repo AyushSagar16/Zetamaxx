@@ -396,7 +396,7 @@ holds its invite link, who is shown a preview (below).
   is served meanwhile; after a restart there is none until the first rebuild is done.
 - The report is the same length however long the session: a problem counts once, by its latest
   time. "Most improved" is against the player's own earlier time, so own problems only; "Still
-  slow" is against the usual. An answer is not timed if the tab was hidden or the settings window
+  slow" is against the usual, from the same 1.5 times (absent when nothing is). An answer is not timed if the tab was hidden or the settings window
   open.
 - No cards on these pages: the start page and the report lie on the page in ruled lines, as a 1v1's
   pages do, and hang from the top. Only the signed-out page is centered.

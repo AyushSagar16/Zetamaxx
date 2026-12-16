@@ -26,7 +26,7 @@ from app.services.stats import ranked_games
 
 GAMES = 50  # how many of a player's last ranked games count
 MIN_SOLVED = 20  # solves of an operation before its usual time means anything
-SLOW = 1.5  # times the usual
+SLOW = 1.5  # times the usual; web/lib/training.ts has the same number for the report
 WALKED_AWAY = 10  # a time this many times the usual was not spent on the problem
 OWN_LIMIT = 100  # per operation
 SHARED_LIMIT = 100  # per operation

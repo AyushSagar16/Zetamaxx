@@ -12,6 +12,8 @@ export const ROUND_SIZE = 20;
  *  otherwise someone with many would have the same 20 over and over. */
 export const SLOW_PER_ROUND = 12;
 const REPORT_LINES = 5;
+/** Times the usual: what counts as slow, as in SLOW in api/app/services/training.py. */
+const SLOW = 1.5;
 
 /** `before` is the player's own time in games; null for a shared problem, which is new to them. */
 export type TrainingProblem = Problem & { before: number | null };
@@ -156,6 +158,6 @@ export function trainingReport(solves: TrainingSolve[], usual: TrainingLists["us
     })),
     // Only the player's own problems have an earlier time to have improved on.
     improved: lines.filter((line) => line.problem.before !== null && gain(line) < 1).sort((x, y) => gain(x) - gain(y)).slice(0, REPORT_LINES),
-    stillSlow: lines.filter((line) => slowness(line) > 1).sort((x, y) => slowness(y) - slowness(x)).slice(0, REPORT_LINES),
+    stillSlow: lines.filter((line) => slowness(line) >= SLOW).sort((x, y) => slowness(y) - slowness(x)).slice(0, REPORT_LINES),
   };
 }

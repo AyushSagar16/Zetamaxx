@@ -143,6 +143,11 @@ describe("training report", () => {
     expect(report.stillSlow.map((line) => line.problem.b)).toEqual([86]);
   });
 
+  it("calls a problem still slow only from 1.5 times the usual", () => {
+    const report = trainingReport([{ problem: problem(8, 6000), ms: 2999 }, { problem: problem(9, 6000), ms: 3000 }], usual);
+    expect(report.stillSlow.map((line) => line.problem.b)).toEqual([9]);
+  });
+
   it("stays short however long the session, with the extremes first", () => {
     const report = trainingReport(many(200, (i) => ({ problem: problem(i, 10_000), ms: 3000 + i })), usual);
     expect(report.improved.map((line) => line.now)).toEqual([3000, 3001, 3002, 3003, 3004]);
