@@ -34,7 +34,7 @@ push to `main`, and a failure blocks the deploy.
     table's order and totals)
   - `content/`: the legal pages' text, as markdown (see "Footer and legal pages").
   - `scripts/brand.mjs`: draws the site's link card and the icons from the mark; `lib/og.tsx` draws
-    a player's, a group invite's and a 1v1's (see "The mark and the link cards").
+    a player's, a group invite's, a 1v1's and a saved game's (see "The mark and the link cards").
 - `shared/fixtures/problems.json`: the generator contract between the two apps (see below).
 - `.github/workflows/deploy.yml`, `docker-compose.yml`, `scripts/{deploy,rollback,backup}.sh`:
   the deploy pipeline. The three scripts run on the server, from `/opt/zetamaxx`.
@@ -82,9 +82,10 @@ generator deliberately: `cd api && uv run python -m app.game.fixture`.
   range are ranked only. The streak, last played, activity heatmap and match history count every game. Sorting the
   history by score lists ranked games only. Custom games have no record: `is_pb` is always false
   for them, and the share text gives only the score and says it was a custom game.
-- On a result, a custom game is labelled just "Custom"; its length and ranges are in a tooltip
+- On the results a game ends on, a custom game is labelled just "Custom"; its length and ranges are in a tooltip
   on that word (`components/CustomLabel.tsx`: hover, or a tap on a phone). The match history
-  writes them out on the game's line instead (see "Match history").
+  writes them out on the game's line instead (see "Match history"), and a saved game's own page
+  lists them.
 - The game's top bar always says "Ranked" or "Custom" before the score ("Ranked · Score 12", so
   that word never moves as the score grows or is hidden): before, during and after a
   game. The one exception is classic mode during a game, where it is there for screen readers only.
@@ -196,6 +197,24 @@ the end comes back as the last one). The feeds (friends, groups) use cursors and
   (`settingsDifferences` in `web/lib/settings.ts`). The time stays alone, so the column reads as
   a list of dates. No tooltip here.
 - A ranked game whose score equals the player's record wears the crown, as in the friends' feed.
+
+**A saved game's page** (`/results/{id}`, `components/views/ResultView.tsx`; what a line of the match
+history or a feed opens): the score, player and buttons on one line, what a custom game changed, then
+every problem (`components/ProblemTimes.tsx`) with its time, in the order played or slowest first.
+It all lies on the page with rules between the lines: no cards here, and no column beside the list. The results a game ends on (`Results.tsx`) are separate and list only the slowest five.
+- A problem is "Slow" at twice the game's median time or more and "Fast" at half of it or less
+  (`web/lib/pace.ts`), worked out in the browser. Always by the median, never a fixed number of
+  problems: an evenly played game has none flagged, and neither has one of under five problems.
+- The dashed line down the bars is that median. The bars' scale stops at six times it, so one
+  problem the player was stuck on does not flatten the rest.
+  On a phone, a game with long problems ("9999 × 9999 = 99980001") is listed without the bars.
+- A custom game's page lists only what differs from the standard settings, each with the ranked
+  value beside it (`settingsChanges` in `web/lib/settings.ts`).
+- "Share" is there for everyone: the text says "I scored" to the game's own player and gives the
+  username (never the full name) to anyone else. Its link is to this page. So is the one on the
+  results a game ends on, once the game is saved; until then, and for a guest, it is to the site.
+- Those results have a "See all problems" link to this page under the slowest five, also only once
+  the game is saved (a guest's game has no page; nor has a 1v1).
 
 **Profile and friends:** a profile is two pages, and on a player's own profile Friends and Groups as well, under one layout (`app/u/[username]/layout.tsx`,
 `components/ProfileLayout.tsx`: the header and the tabs). `/u/{username}` is the overview (tiles and
@@ -574,7 +593,7 @@ accent, on no tile. The drawing is written out in four places that must agree:
 `components/Logo.tsx`, `app/icon.svg`, `scripts/brand.mjs` and `lib/og.tsx`.
 - The favicon alone (`app/icon.svg`, `app/favicon.ico`) has a white disc behind the mark, out
   to the icon's edges, so that it shows on a dark or unselected browser tab.
-- A link card is the picture a chat shows for a link to the site. There are four, all 1200×630
+- A link card is the picture a chat shows for a link to the site. There are five, all 1200×630
   on the page's grey, in the app's font.
 - **The site's** (`app/opengraph-image.png`, every page that has none of its own): the mark, the
   name, one line on what the site is and a problem half answered. `scripts/brand.mjs`
@@ -582,8 +601,9 @@ accent, on no tile. The drawing is written out in four places that must agree:
   it, with `app/apple-icon.png` and `app/favicon.ico`; run it again after changing the mark,
   the accent or the card's words, and commit what it writes.
 - **A player's** (`app/u/[username]/opengraph-image.tsx`, for every page of a profile), **a
-  group invite's** (`app/join/[code]/opengraph-image.tsx`) and **a 1v1's**
-  (`app/challenge/[code]/opengraph-image.tsx`) are drawn on each request by
+  group invite's** (`app/join/[code]/opengraph-image.tsx`), **a 1v1's**
+  (`app/challenge/[code]/opengraph-image.tsx`) and **a saved game's**
+  (`app/results/[gameId]/opengraph-image.tsx`) are drawn on each request by
   `ImageResponse` (`lib/og.tsx`, the layout they share): the site's mark and name over the
   subject on the left, and on the right the figures, a line to each with a small picture in the
   accent before its label and a rule between the lines. They lie on the page itself, in no box. A player's has
@@ -593,9 +613,10 @@ accent, on no tile. The drawing is written out in four places that must agree:
   sender, since the link does not say who sent it. A 1v1's (`versusCard`) has the host's picture and username
   across from an empty seat marked "You" (a plain figure and "You've been challenged" for a host
   without an account). It and the words beside it leave the settings out: the host can change those
-  under the same link, and a chat keeps the card it first fetched. An address that names nobody gets the site's
+  under the same link, and a chat keeps the card it first fetched. A saved game's has the player's
+  picture, username and kind of game, the score set large, and the median and fastest times. An address that names nobody gets the site's
   mark and name alone.
-- Those three ask the API as a signed-out visitor would (so never a full name), from the web
+- Those four ask the API as a signed-out visitor would (so never a full name), from the web
   server: `API_URL` must be set where the server runs, not only at build (`web/Dockerfile`).
   They are kept for ten minutes (`Cache-Control`), since the figures change.
   A player's picture is fetched by the server too: only from an `https` address, within 2.5

@@ -1,5 +1,5 @@
 // What stands in for a player's picture: their initials on a muted colour. Used by the page's
-// avatar (components/Avatar.tsx) and by the link card of a profile (lib/og.tsx).
+// avatar (components/Avatar.tsx) and by the link cards (lib/og.tsx).
 import type { UserBrief } from "./types";
 
 // Picked by a hash of the username, so a user always gets the same colour.

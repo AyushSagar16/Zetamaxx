@@ -161,6 +161,7 @@
   --color-danger: var(--danger);
   --color-ahead: var(--ahead);
   --color-even: var(--even);
+  --color-chart-grey: var(--chart-grey);
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-classic: Helvetica, Arial, sans-serif;
   --color-classic-band: var(--classic-band);

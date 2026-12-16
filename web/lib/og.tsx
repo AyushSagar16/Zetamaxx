@@ -1,6 +1,7 @@
 // The link cards that are drawn on request: a player's (app/u/[username]/opengraph-image.tsx)
-// a group invite's (app/join/[code]/opengraph-image.tsx) and a 1v1's
-// (app/challenge/[code]/opengraph-image.tsx). The site's own card is a picture
+// a group invite's (app/join/[code]/opengraph-image.tsx), a 1v1's
+// (app/challenge/[code]/opengraph-image.tsx) and a saved game's
+// (app/results/[gameId]/opengraph-image.tsx). The site's own card is a picture
 // made ahead of time (app/opengraph-image.png, scripts/brand.mjs); these follow its look.
 //
 // `ImageResponse` lays out a small part of CSS: every element with more than one child must be
@@ -139,6 +140,14 @@ const ICONS = {
       <path d="M2.4 13.6c0-3 2.5-4.9 5.6-4.9s5.6 1.9 5.6 4.9a.7.7 0 0 1-.7.7H3.1a.7.7 0 0 1-.7-.7Z" />
     </>
   ),
+  // A clock's face with its hands cut out of it.
+  clock: (
+    <>
+      <circle cx="8" cy="8" r="6.4" />
+      <path d="M8 4.4V8l2.5 1.7" fill="none" stroke={BG} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    </>
+  ),
+  bolt: <path d="M9.6 1.4 3.4 8.9h3.9l-.9 5.7 6.2-7.5H8.7l.9-5.7Z" stroke={ACCENT} strokeWidth="1" strokeLinejoin="round" />,
   // A line going up, for the scores over time.
   trend: <path d="M1.7 11.6 5.6 7.2l2.8 2.6 5.2-6.1" fill="none" stroke={ACCENT} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />,
 };
@@ -165,6 +174,8 @@ type Subject = {
   figures: Figure[];
   /** Scores in the order played, drawn as a line over the figures when there are two or more. */
   scores?: number[];
+  /** One game's score, set large over the figures. */
+  score?: number;
 };
 
 const CHART = { width: 488, height: 112 };
@@ -200,13 +211,13 @@ function SiteName() {
   );
 }
 
-/** A card about a player or a group. On the left the site's mark and name over the subject's
+/** A card about a player, a group or a game. On the left the site's mark and name over the subject's
  *  badge and name; on the right the figures, a line to each with a rule between them as in
  *  the app's lists, under the line of scores when there is one. They lie on the page itself,
  *  in no box. The type is large because a chat may show the
  *  card 300px wide, and the foot of the card is left clear: X lays the link's title over the
  *  bottom left corner. */
-export async function subjectCard({ badge, lead, name, note, figures, scores = [] }: Subject) {
+export async function subjectCard({ badge, lead, name, note, figures, scores = [], score }: Subject) {
   const charted = scores.length >= 2;
   return render(
     <div style={{ display: "flex", gap: 48, width: "100%", height: "100%", padding: "56px 72px 88px" }}>
@@ -251,6 +262,13 @@ export async function subjectCard({ badge, lead, name, note, figures, scores = [
             <ScoreLine scores={scores} />
           </div>
         )}
+        {score !== undefined && (
+          <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", paddingBottom: 24 }}>
+            {/* Raised by hand: `baseline` here lines up the boxes' feet, not the letters'. */}
+            <div style={{ fontSize: 34, color: MUTED, position: "relative", top: -20 }}>Score</div>
+            <div style={{ fontSize: 208, fontWeight: 600, letterSpacing: "-0.04em", lineHeight: 1 }}>{`${score}`}</div>
+          </div>
+        )}
         {figures.map(({ icon, label, value }, i) => (
           <div
             key={label}
@@ -259,7 +277,7 @@ export async function subjectCard({ badge, lead, name, note, figures, scores = [
               alignItems: "center",
               justifyContent: "space-between",
               height: charted ? 84 : 104,
-              borderTop: charted || i > 0 ? `2px solid ${BORDER}` : "none",
+              borderTop: charted || score !== undefined || i > 0 ? `2px solid ${BORDER}` : "none",
             }}
           >
             <div style={{ display: "flex", alignItems: "center", gap: 14 }}>

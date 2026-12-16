@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { slowest, type SolvedProblem } from "@/lib/engine";
 import { formatMs } from "@/lib/format";
@@ -18,7 +19,12 @@ type Props = {
   status?: ReactNode;
   /** Buttons under the results ("Play again"). */
   actions?: ReactNode;
+  /** The saved game's id, once it has one: its own page has every problem. */
+  gameId?: string;
 };
+
+// The parts of the results a game ends on (the game screen, a 1v1). A saved game has a page of
+// its own with every problem on it: components/views/ResultView.tsx.
 
 /** The line above the score that names the mode: "Ranked · 120s", or "Custom" with that
  *  game's settings behind it. */
@@ -39,7 +45,7 @@ export function FinalScore({ score, attempted = true }: Pick<Props, "score" | "a
 }
 
 /** Everything under the score: the status line, the buttons and the slowest problems. */
-export function ResultsDetails({ problems, status, actions }: Pick<Props, "problems" | "status" | "actions">) {
+export function ResultsDetails({ problems, status, actions, gameId }: Pick<Props, "problems" | "status" | "actions" | "gameId">) {
   const slow = slowest(problems, 5);
   return (
     <>
@@ -64,20 +70,15 @@ export function ResultsDetails({ problems, status, actions }: Pick<Props, "probl
           </ol>
         </Card>
       )}
-    </>
-  );
-}
 
-/** The results as one block, for a saved game's own page. The game screen lays the same parts out itself. */
-export function Results({ score, attempted, problems, settings, status, actions }: Props) {
-  return (
-    // Set down from the header by a share of the screen's height, so the score does not sit right under it.
-    <section className="fade-in mx-auto mt-[10vh] w-full max-w-xl" aria-label="Results">
-      <div className="mb-2 flex flex-col items-center gap-2 text-center">
-        <ResultsMode settings={settings} />
-        <FinalScore score={score} attempted={attempted} />
-      </div>
-      <ResultsDetails problems={problems} status={status} actions={actions} />
-    </section>
+      {/* Last on the page, because it arrives only when the game has been saved: it moves nothing. */}
+      {gameId && (
+        <p className="fade-in mt-4 text-center text-sm">
+          <Link href={`/results/${gameId}`} className="text-accent-ink underline-offset-2 hover:underline" data-testid="all-problems">
+            See all problems
+          </Link>
+        </p>
+      )}
+    </>
   );
 }

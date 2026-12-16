@@ -393,6 +393,8 @@ export function Game() {
     save(on);
     if (engineRef.current) inputRef.current?.focus();
   };
+  // The finished game's id once it is saved (a guest's is, when they sign in): it has a page of its own.
+  const savedId = view.save.state === "saved" ? view.save.result.game?.id : undefined;
   const restartButton = (
     // A quiet line of text, not a box: the ghost button without its height, weight or border.
     <Button
@@ -594,6 +596,7 @@ export function Game() {
               <ResultsDetails
                 problems={view.problems}
                 status={<SaveStatus save={view.save} />}
+                gameId={savedId}
                 actions={
                   <>
                     <Button ref={playAgainRef} variant="primary" autoFocus onClick={() => void start()} aria-keyshortcuts="Enter" data-testid="play-again">
@@ -605,6 +608,8 @@ export function Game() {
                         score={view.score}
                         settings={view.settings}
                         isPr={view.save.state === "saved" && view.save.result.is_pb}
+                        // The game's own page once it has one; a game that was not saved shares the site.
+                        path={savedId && `/results/${savedId}`}
                       />
                     )}
                   </>

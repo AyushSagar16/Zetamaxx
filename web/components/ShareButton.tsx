@@ -32,8 +32,9 @@ function Icon({ copied }: { copied: boolean }) {
   );
 }
 
-/** Copies the score and a link to the site, then says so for two seconds. */
-export function ShareButton(shared: SharedGame) {
+/** Copies the score and a link, then says so for two seconds. The link is to the site, or to the
+ *  page on it named by `path` (a saved game's own). */
+export function ShareButton({ path = "", className, ...shared }: SharedGame & { path?: string; className?: string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   // The label eases in each time it changes, but not when the button first appears.
   const [changed, setChanged] = useState(false);
@@ -43,7 +44,7 @@ export function ShareButton(shared: SharedGame) {
   async function share() {
     let next: "copied" | "failed" = "copied";
     try {
-      await navigator.clipboard.writeText(shareText(shared, window.location.origin));
+      await navigator.clipboard.writeText(shareText(shared, window.location.origin + path));
     } catch {
       next = "failed";
     }
@@ -59,7 +60,7 @@ export function ShareButton(shared: SharedGame) {
       // A mouse click leaves the focus on "Play again", so Enter still starts the next game.
       onMouseDown={(event) => event.preventDefault()}
       // A fixed width, so the buttons beside it stay put when the label changes.
-      className="w-28"
+      className={cn("w-28", className)}
       data-testid="share"
     >
       <span aria-live="polite" className="inline-flex">

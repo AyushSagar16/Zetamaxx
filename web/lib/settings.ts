@@ -122,3 +122,24 @@ export function settingsDifferences(s: GameSettings): string[] {
   }
   return parts;
 }
+
+/** The same differences written out in full, one to a line, each with what the standard game has
+ *  there: for a saved custom game's own page. Ranges are left out when neither of the operations
+ *  that use them was on. */
+export function settingsChanges(s: GameSettings): { label: string; value: string; standard: string }[] {
+  const changes = [];
+  if (s.duration !== STANDARD.duration) {
+    changes.push({ label: "Time", value: `${s.duration} seconds`, standard: `${STANDARD.duration} seconds` });
+  }
+  for (const pair of [["add", "sub"], ["mul", "div"]] as const) {
+    for (const op of pair) if (!s.ops[op]) changes.push({ label: OP_LABELS[op], value: "Off", standard: "On" });
+    const on = pair.filter((op) => s.ops[op]);
+    const text = ({ a, b }: Ranges) => `${a.join("–")} and ${b.join("–")}`;
+    const value = text(s[pair[0]]);
+    const standard = text(STANDARD[pair[0]]);
+    if (on.length > 0 && value !== standard) {
+      changes.push({ label: `${on.map((op) => OP_SYMBOLS[op]).join("")} ranges`, value, standard });
+    }
+  }
+  return changes;
+}

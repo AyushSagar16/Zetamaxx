@@ -119,33 +119,39 @@ export function ProfileHistorySkeleton() {
   );
 }
 
-/** Placeholder for a saved game's results, laid out like the results themselves (components/Results.tsx):
- *  the mode, the big score, the player's line, the button and the card of slowest problems. */
+/** Placeholder for a saved game's page, laid out like the page itself (components/views/ResultView.tsx). */
 export function ResultSkeleton() {
   return (
     <main className="mx-auto w-full max-w-content flex-1 px-4 py-8" aria-busy="true" aria-label="Loading results">
-      <div className="mx-auto mt-[10vh] w-full max-w-xl" aria-hidden="true">
-        <div className="mb-2 flex flex-col items-center gap-2">
-          <Skeleton className="h-5 w-28" />
-          <Skeleton className="h-15 w-24 sm:h-18 sm:w-28" />
-        </div>
-        <div className="flex min-h-7 items-center justify-center">
-          <Skeleton className="h-4 w-52" />
-        </div>
-        <div className="mt-6 flex justify-center">
-          <Skeleton className="h-10 w-28" />
-        </div>
-        <Card className="mx-auto mt-8 w-full max-w-sm sm:p-4">
-          <p className="mb-2 text-sm font-medium">Slowest problems</p>
-          <div className="space-y-1.5">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <div key={i} className="flex h-5 items-center justify-between gap-4">
-                <Skeleton className="h-3.5 w-28" />
-                <Skeleton className="h-3.5 w-10" />
-              </div>
-            ))}
+      <div aria-hidden="true">
+        <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-6">
+          <div className="flex min-h-17 items-center gap-5 sm:min-h-18">
+            <Skeleton className="h-15 w-20 sm:h-18" />
+            <div className="space-y-2">
+              <Skeleton className="h-5 w-28" />
+              <Skeleton className="h-4 w-44" />
+            </div>
           </div>
-        </Card>
+          <div className="flex gap-3 max-sm:w-full">
+            <Skeleton className="h-10 w-26 max-sm:flex-1" />
+            <Skeleton className="h-10 w-28 max-sm:flex-1" />
+          </div>
+        </div>
+        <div className="mb-3 mt-10 flex flex-wrap items-center justify-between gap-x-8 gap-y-3 text-sm">
+          <div>
+            <p className="font-medium">Problems</p>
+            <Skeleton className="mt-1.5 h-4 w-64" />
+          </div>
+          <Skeleton className="h-8 w-43" />
+        </div>
+        <div className="divide-y divide-border border-y border-border">
+          {Array.from({ length: 14 }, (_, i) => (
+            <div key={i} className="flex h-9 items-center justify-between">
+              <Skeleton className="h-4 w-36" />
+              <Skeleton className="h-4 w-12" />
+            </div>
+          ))}
+        </div>
       </div>
     </main>
   );
