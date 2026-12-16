@@ -16,14 +16,14 @@ function Difference({ now, usual }: { now: number; usual: number }) {
 }
 
 /** Up to five problems, each with its figures at the end of the line. */
-function ProblemLines({ title, lines, children }: { title: string; lines: TrainingLine[]; children: (line: TrainingLine) => ReactNode }) {
+function ProblemLines({ title, aside, lines, children }: { title: string; aside?: ReactNode; lines: TrainingLine[]; children: (line: TrainingLine) => ReactNode }) {
   if (lines.length === 0) return null;
   return (
-    <TitledCard title={title} className="mt-4 sm:p-4">
+    <TitledCard title={title} aside={aside} className="mt-4 sm:p-4">
       <ul className="nums space-y-1.5 text-sm">
         {lines.map((line) => (
           <li key={line.problem.display} className="flex justify-between gap-4">
-            <span>
+            <span className="whitespace-nowrap">
               {line.problem.display} = {line.problem.answer}
             </span>
             <span className="whitespace-nowrap text-muted">{children(line)}</span>
@@ -34,7 +34,7 @@ function ProblemLines({ title, lines, children }: { title: string; lines: Traini
   );
 }
 
-const CELL = "py-1 pl-3 text-right font-normal";
+const CELL = "py-1 pl-3 max-[374px]:pl-1.5 text-right font-normal";
 
 /** What a training session came to, against the player's usual times in ranked games. It is
  *  about as long after two hundred problems as after twenty. */
@@ -95,10 +95,11 @@ export function TrainingReport({ report, onAgain }: { report: Report; onAgain: (
             </>
           )}
         </ProblemLines>
-        <ProblemLines title="Still slow" lines={report.stillSlow}>
+        <ProblemLines title="Still slow" aside={<span className="text-sm text-muted max-[374px]:hidden">× your usual time</span>} lines={report.stillSlow}>
           {({ problem, now, usual }) => (
             <>
-              {problem.before === null ? "New" : `was ${formatMs(problem.before)}`} · {(now / usual).toFixed(1)}× usual ·{" "}
+              {problem.before === null ? "New" : `was ${formatMs(problem.before)}`}
+              <span className="max-[374px]:hidden"> · {(now / usual).toFixed(1)}×</span> ·{" "}
               <span className="text-text">{formatMs(now)}</span>
             </>
           )}
