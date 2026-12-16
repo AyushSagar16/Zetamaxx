@@ -1,4 +1,4 @@
-"""What a player should practise, worked out from the solve times of ranked games.
+"""What a player should practice, worked out from the solve times of ranked games.
 
 A player's "usual" is their median time for an operation, and a problem is slow against that,
 never against another operation or another player. A player trains on their own slow problems

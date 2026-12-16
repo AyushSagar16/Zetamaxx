@@ -1,4 +1,4 @@
-"""Which problems a player is given to practise, and how the shared pool is made and kept."""
+"""Which problems a player is given to practice, and how the shared pool is made and kept."""
 
 from datetime import timedelta
 

@@ -30,7 +30,7 @@ function shuffled<T>(items: T[], random: () => number): T[] {
   return result;
 }
 
-/** The operations a session can be made from: unlocked, switched on, and with something to practise. */
+/** The operations a session can be made from: unlocked, switched on, and with something to practice. */
 export function trainable(lists: TrainingLists, ops: readonly Op[]): Op[] {
   return ops.filter((op) => lists.usual[op] !== null && [...lists.own, ...lists.shared].some((p) => p.op === op));
 }
@@ -49,7 +49,7 @@ export class TrainingEngine {
   private shownAt: number;
   private timed = true;
 
-  /** `ops` must have something to practise (see `trainable`). */
+  /** `ops` must have something to practice (see `trainable`). */
   constructor(
     private readonly lists: TrainingLists,
     ops: readonly Op[],

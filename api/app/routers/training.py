@@ -11,7 +11,7 @@ router = APIRouter(prefix="/api/training", tags=["training"])
 
 @router.get("")
 async def get_training(user: User = Depends(require_user), session: AsyncSession = Depends(get_session)):
-    """The problems for the signed-in player to practise. A session is played in the browser
+    """The problems for the signed-in player to practice. A session is played in the browser
     from this one answer, and nothing about it is sent back."""
     training.shared_pool.refresh()
     history = training.read_history(await training.recent_problems(session, user.id))

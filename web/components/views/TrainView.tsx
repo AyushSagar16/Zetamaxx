@@ -62,7 +62,7 @@ function SignedOut() {
       <div className="appear text-center">
         <h1 className="text-2xl font-semibold tracking-tight">Train your slow problems</h1>
         <p className="mt-3 text-sm text-muted">
-          Practise the ones that take you longest in ranked games, with no clock. Training is made from your own games, so it needs an account.
+          Practice the ones that take you longest in ranked games, with no clock. Training is made from your own games, so it needs an account.
         </p>
         <Link href={`/sign-up${back}`} className={cn(buttonVariants({ variant: "primary" }), ACTION, "mt-8")}>
           Sign up to train
@@ -135,7 +135,7 @@ function Start({ lists, onStart }: { lists: TrainingLists; onStart: () => void }
             note={
               !ready && (
                 <p role="alert" className="text-center text-muted">
-                  {picked.length === 0 ? "Pick at least one operation." : "Nothing slow to practise here yet. Play a few more ranked games."}
+                  {picked.length === 0 ? "Pick at least one operation." : "Nothing slow to practice here yet. Play a few more ranked games."}
                 </p>
               )
             }
