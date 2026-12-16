@@ -6,7 +6,7 @@ from sqlalchemy import text
 
 from app.db import SessionLocal, run_migrations
 from app.errors import error_response, register_error_handlers
-from app.routers import admin, auth, challenges, friends, games, groups, stats
+from app.routers import admin, auth, challenges, friends, games, groups, stats, training
 
 MUTATING_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
@@ -26,6 +26,7 @@ app.include_router(stats.router)
 app.include_router(groups.router)
 app.include_router(friends.router)
 app.include_router(challenges.router)
+app.include_router(training.router)
 app.include_router(admin.router)
 
 
