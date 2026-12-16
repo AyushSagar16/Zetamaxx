@@ -5,7 +5,7 @@
 // is ranked exactly when its settings are the standard ones.
 
 import { useSyncExternalStore } from "react";
-import { STANDARD, cloneSettings, parseSettings, type GameSettings } from "./settings";
+import { OPS, STANDARD, cloneSettings, parseSettings, type GameSettings, type Op } from "./settings";
 
 const KEY = "zetamaxx.settings";
 // How the game screen looks, not what the game is: kept apart from the settings, which go to the server.
@@ -16,6 +16,8 @@ const HIDE_SCORE_KEY = "zetamaxx.hideScore";
 const HIDE_TIMER_KEY = "zetamaxx.hideTimer";
 // The settings of the last challenge made, where the next one starts from. Apart from the game's own.
 const CHALLENGE_KEY = "zetamaxx.challenge";
+// The operations switched off on the training page, one key for each. Apart from the game's own too.
+const TRAINING_OFF_KEY = "zetamaxx.trainingOff.";
 const CHANGED = "zetamaxx:settings";
 
 let cachedRaw: string | null | undefined;
@@ -147,4 +149,18 @@ export function saveChallengeSettings(settings: GameSettings): void {
   } catch {
     // Storage blocked: the next one starts from the standard settings.
   }
+}
+
+/** The operations chosen on the training page: all of them until one is switched off. */
+export function useTrainingOps(): Op[] {
+  const chosen = useSyncExternalStore(
+    subscribe,
+    () => OPS.filter((op) => !readFlag(TRAINING_OFF_KEY + op)).join(),
+    () => OPS.join(),
+  );
+  return OPS.filter((op) => chosen.split(",").includes(op));
+}
+
+export function saveTrainingOp(op: Op, on: boolean): void {
+  saveFlag(TRAINING_OFF_KEY + op, !on);
 }

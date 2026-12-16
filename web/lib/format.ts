@@ -16,6 +16,12 @@ export function formatMs(ms: number | null | undefined): string {
   return ms == null ? "–" : `${(ms / 1000).toFixed(2)}s`;
 }
 
+/** How long something took, to the second: 45_200 -> "45s", 200_000 -> "3m 20s". */
+export function formatDuration(ms: number): string {
+  const seconds = Math.round(ms / 1000);
+  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
+}
+
 /** "2026-11-24" -> "Nov 24" (or "Nov 24, 2026" with the year). */
 export function formatLocalDate(localDate: string, withYear = false): string {
   const [year, month, day] = localDate.split("-").map(Number);
