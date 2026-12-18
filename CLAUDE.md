@@ -473,8 +473,8 @@ in CI, images shipped over SSH, then `scripts/deploy.sh` on the server starts th
   is kept for the "Last updated" line under the title; change that date with the text.
 - Both pages are worded loosely on purpose (what is stored, what it is used for and what is
   public are given as kinds of thing with examples), so that a new feature does not mean a new
-  policy. Change them only when one of their few firm statements stops being true: no ads, no
-  analytics, nothing sold; the email address is held by Clerk only and never shown; profiles
+  policy. Change them only when one of their few firm statements stops being true: no ads,
+  nothing sold; no analytics but Cloudflare's own cookieless page counts and load timings; the email address is held by Clerk only and never shown; profiles
   and games are public; the services involved (Clerk, Cloudflare, the server); backups kept
   14 days; deleting a Clerk account leaves the games.
 - `components/Footer.tsx` is in the root layout, on every page, after the page's content: one

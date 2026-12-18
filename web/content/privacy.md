@@ -1,8 +1,8 @@
 # Privacy Policy
 
-*Last updated December 11, 2026*
+*Last updated December 18, 2026*
 
-Zetamaxx keeps only what it needs to run the game and show your profile. It has no ads and no analytics, and it does not sell your data.
+Zetamaxx keeps only what it needs to run the game and show your profile. It has no ads, and it does not sell your data.
 
 ## 1. What is collected
 
@@ -27,7 +27,7 @@ Your data is used to run Zetamaxx and its features, such as saving scores and sh
 ## 4. Services involved
 
 - Clerk handles sign-in and holds your account details, including your email address. If you sign in with Google, Google tells Clerk who you are.
-- Cloudflare sits between you and the site and passes your requests on.
+- Cloudflare sits between you and the site and passes your requests on. It also counts page views and measures how fast pages load, without cookies.
 - A rented server runs the app and its database. The database is backed up every night, and each backup is kept for 14 days.
 
 ## 5. Cookies and browser storage
