@@ -18,7 +18,7 @@ const DESCRIPTION = "A two-minute mental math drill. Solve as many problems as y
 // app/opengraph-image.png (drawn by scripts/brand.mjs). A chat app fetches that picture itself,
 // so its address must be a full one: `metadataBase` is where the site lives.
 export const metadata: Metadata = {
-  metadataBase: new URL("https://zetamaxx.arnavm.com"),
+  metadataBase: new URL("https://zetamaxx.com"),
   title: "Zetamaxx",
   description: DESCRIPTION,
   openGraph: { ...SITE_CARD, title: "Zetamaxx", description: DESCRIPTION },
