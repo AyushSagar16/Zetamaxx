@@ -1,5 +1,5 @@
 // The link cards that are drawn on request: a player's (app/u/[username]/opengraph-image.tsx)
-// a group invite's (app/join/[code]/opengraph-image.tsx), a 1v1's
+// a group invite's (app/join/[code]/opengraph-image.tsx), a Versus game's
 // (app/challenge/[code]/opengraph-image.tsx) and a saved game's
 // (app/results/[gameId]/opengraph-image.tsx). The site's own card is a picture
 // made ahead of time (app/opengraph-image.png, scripts/brand.mjs); these follow its look.
@@ -292,14 +292,14 @@ export async function subjectCard({ badge, lead, name, note, figures, scores = [
   );
 }
 
-/** The side of a seat on a 1v1's card. */
+/** The side of a seat on a Versus game's card. */
 export const SEAT = 200;
 
-/** A 1v1's card: who is challenging, in words on the left, and on the right the two seats: theirs
+/** A Versus game's card: who is inviting, in words on the left, and on the right the two seats: theirs
  *  taken and the reader's still empty. `name` is null for a host without an account. */
 export async function versusCard({ name, seat }: { name: string | null; seat: ReactNode }) {
   const circle = { display: "flex", alignItems: "center", justifyContent: "center", width: SEAT, height: SEAT, borderRadius: SEAT / 2, flexShrink: 0 };
-  const title = name ?? "You've been";
+  const title = name ?? "You're invited";
   return render(
     <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: "100%", height: "100%", padding: "56px 72px 120px" }}>
       <SiteName />
@@ -320,7 +320,7 @@ export async function versusCard({ name, seat }: { name: string | null; seat: Re
           >
             {title}
           </div>
-          <div style={{ fontSize: 44, fontWeight: 500, letterSpacing: "-0.02em", marginTop: 4 }}>{name ? "challenged you to a 1v1" : "challenged to a 1v1"}</div>
+          <div style={{ fontSize: 44, fontWeight: 500, letterSpacing: "-0.02em", marginTop: 4 }}>{name ? "invited you to Versus" : "to a game of Versus"}</div>
           <div style={{ fontSize: 33, color: MUTED, marginTop: 18 }}>Think you can solve more?</div>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 26 }}>

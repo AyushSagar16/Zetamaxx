@@ -141,22 +141,28 @@ export type PlayerSearch = { users: UserBrief[] };
 export type FriendRequest = { user: UserBrief; requested_at: string };
 export type Friends = { me: FriendEntry; friends: FriendEntry[]; incoming: FriendRequest[]; outgoing: FriendRequest[] };
 
-/** One side of a 1v1. `user` is null for someone playing without an account; `here` is whether
- *  their page is open now, and `rematch` whether they have asked to play again. */
-export type ChallengePlayer = { user: UserBrief | null; score: number; here: boolean; rematch: boolean };
-/** A 1v1 as the one asking sees it. `phase`: "open" until someone accepts, "ready" until the host
- *  starts it, "playing" from the countdown until both last scores are in, then "finished".
- *  `round` is 1, and one more with each rematch.
- *  `role` is null for anyone who is not one of the two. `starts_in_ms` is counted from the
- *  moment of the answer, and negative once the game is under way. */
+/** One player of a Versus game. `user` is null for someone playing without an account, who is
+ *  then known by their `seat` (1 for the host, then in order of joining). `playing` is whether
+ *  they are in the game under way or just over, which someone who joined after its start is not;
+ *  `score` is 0 for them. `here` is whether their page is open now. */
+export type ChallengePlayer = { id: string; seat: number; user: UserBrief | null; host: boolean; playing: boolean; score: number; here: boolean };
+/** A Versus game as the one asking sees it. `phase`: "open" until the host starts it, "playing"
+ *  from the countdown until every last score is in, then "finished" until the next round starts.
+ *  `round` is 1, and one more with each game after the first.
+ *  `role` is null for anyone who has not joined, and `me` the `id` of their own player otherwise.
+ *  `can_start` is whether the one asking may start the next game now: the host, or any player
+ *  once the host has left. `starts_in_ms` is counted from the moment of the answer, and negative
+ *  once the game is under way. */
 export type Challenge = {
   code: string;
   settings: GameSettings;
-  phase: "open" | "ready" | "playing" | "finished";
+  phase: "open" | "playing" | "finished";
   round: number;
-  role: "host" | "guest" | null;
-  host: ChallengePlayer;
-  guest: ChallengePlayer | null;
+  role: "host" | "player" | null;
+  me: string | null;
+  players: ChallengePlayer[];
+  can_start: boolean;
+  full: boolean;
   seed: number | null;
   starts_in_ms: number | null;
 };

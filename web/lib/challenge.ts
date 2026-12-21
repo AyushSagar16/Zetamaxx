@@ -1,4 +1,4 @@
-// The parts of a 1v1 that need neither React nor the network.
+// The parts of a Versus game that need neither React nor the network.
 
 import type { Challenge, ChallengePlayer, UserBrief } from "./types";
 
@@ -7,42 +7,68 @@ const EVEN_WITHIN = 1;
 
 export type Standing = "ahead" | "even" | "behind";
 
-/** How a player is doing against the other one during the game. */
+/** How a player is doing against another one during the game. */
 export function standing(mine: number, theirs: number): Standing {
   if (Math.abs(mine - theirs) <= EVEN_WITHIN) return "even";
   return mine > theirs ? "ahead" : "behind";
 }
 
-/** The address to send to the opponent. */
+/** The address to send to the other players. */
 export function challengeLink(origin: string, code: string): string {
   return `${origin}/challenge/${code}`;
 }
 
-/** The two players as the one looking sees them. Someone who is neither sees the host as their
- *  opponent, and nobody in the other seat unless it is taken. */
-export function sides({ role, host, guest }: Challenge): { me: ChallengePlayer | null; opponent: ChallengePlayer | null } {
-  return role === "host" ? { me: host, opponent: guest } : { me: guest, opponent: host };
+/** The player who is looking, if they have joined. */
+export function ownPlayer({ me, players }: Challenge): ChallengePlayer | null {
+  return players.find((player) => player.id === me) ?? null;
 }
 
-/** The other player's name, where it stands alone. One without an account is "Opponent", not
- *  "Guest": whoever is reading may be a guest too. */
+/** The player who made the challenge, and starts its games. */
+export function hostOf({ players }: Challenge): ChallengePlayer | null {
+  return players.find((player) => player.host) ?? null;
+}
+
+/** "1st", "2nd", "3rd", "11th", "22nd". */
+export function ordinal(place: number): string {
+  const tens = place % 100;
+  const ending = tens >= 11 && tens <= 13 ? "th" : (["th", "st", "nd", "rd"][place % 10] ?? "th");
+  return `${place}${ending}`;
+}
+
+export type Placed = { player: ChallengePlayer; score: number; place: number };
+
+/** The leaderboard of the game under way or just over: its players by score, the earlier to join
+ *  first among equals. Players with the same score share a place, and the next one down counts
+ *  them all (1, 1, 3). `own` puts a score of this page's counting in place of the server's. */
+export function standings(players: ChallengePlayer[], own?: { id: string | null; score: number }): Placed[] {
+  const rows = players
+    .filter((player) => player.playing)
+    .map((player) => ({ player, score: own && player.id === own.id ? own.score : player.score }))
+    .sort((a, b) => b.score - a.score || a.player.seat - b.player.seat);
+  return rows.map((row) => ({ ...row, place: 1 + rows.filter((other) => other.score > row.score).length }));
+}
+
+/** Where a player with `mine` stands among the `others` while the game runs: their place, and whom
+ *  to measure against, which is the best of the others (so the runner-up, for whoever leads). */
+export function race(mine: number, others: ChallengePlayer[]): { place: number; of: number; rival: ChallengePlayer | null } {
+  const [rival = null] = [...others].sort((a, b) => b.score - a.score || a.seat - b.seat);
+  return { place: 1 + others.filter((other) => other.score > mine).length, of: others.length + 1, rival };
+}
+
+/** A player's name. One without an account goes by their seat: "Player 4". Several players may
+ *  have none, the reader among them. */
 export function playerName(player: ChallengePlayer): string {
-  return player.user ? player.user.display_name || player.user.username : "Opponent";
+  return player.user ? player.user.display_name || player.user.username : `Player ${player.seat}`;
 }
 
-/** The other player's name inside a sentence, or at its start. */
-export function nameInText(player: ChallengePlayer, start = false): string {
-  return player.user ? playerName(player) : start ? "Your opponent" : "your opponent";
-}
-
-/** Whose picture to show for a player: one without an account has only letters for it. */
-export function pictured(player: ChallengePlayer, mine: boolean): UserBrief {
-  return player.user ?? { username: mine ? "Guest" : "Opponent", display_name: null, avatar_url: null };
+/** Whose picture to show for a player: one without an account has only letters for it ("P4"). */
+export function pictured(player: ChallengePlayer): UserBrief {
+  return player.user ?? { username: `Player ${player.seat}`, display_name: `P ${player.seat}`, avatar_url: null };
 }
 
 /** What an invitation says. A host without an account has no name to give. */
-export function inviteTitle(host: ChallengePlayer): string {
-  return host.user ? `${playerName(host)} challenged you to a 1v1` : "You've been challenged to a 1v1";
+export function inviteTitle(host: ChallengePlayer | null): string {
+  return host?.user ? `${playerName(host)} invited you to Versus` : "You're invited to Versus";
 }
 
 /** The moment a game starts, on this page's own clock (`performance.now()`): the server says how
@@ -52,8 +78,8 @@ export function startMoment(startsInMs: number, sentAt: number, receivedAt: numb
 }
 
 // A player with no account is known to the server by the token they were given on making or
-// accepting a challenge. The last few are kept, newest first: a link sent earlier may still be
-// accepted after another challenge has been made.
+// joining a challenge. The last few are kept, newest first: a link sent earlier may still be
+// joined after another challenge has been made.
 const TOKENS_KEY = "zetamaxx.challengeTokens";
 const TOKENS_KEPT = 10;
 type Held = { code: string; token: string };
@@ -86,7 +112,7 @@ export function readToken(code: string): string | null {
 }
 
 /** A token of this browser's own making, in the form the server makes them: 32 random bytes. It is
- *  kept before it is sent, so a player whose "accepted" was lost on the way is still the one who accepted. */
+ *  kept before it is sent, so a player whose "joined" was lost on the way is still the same player. */
 export function newToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return btoa(String.fromCharCode(...bytes))

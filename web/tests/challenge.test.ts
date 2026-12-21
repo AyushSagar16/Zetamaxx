@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { challengeLink, inviteTitle, nameInText, newToken, playerName, readProgress, readToken, saveProgress, saveToken, sides, standing, startMoment } from "@/lib/challenge";
+import { challengeLink, hostOf, inviteTitle, newToken, ordinal, ownPlayer, playerName, race, readProgress, readToken, saveProgress, saveToken, standing, standings, startMoment } from "@/lib/challenge";
 import { STANDARD } from "@/lib/settings";
-import type { Challenge } from "@/lib/types";
+import type { Challenge, ChallengePlayer } from "@/lib/types";
 
 describe("standing", () => {
   it("is even within one problem, and ahead or behind past that", () => {
@@ -10,31 +10,66 @@ describe("standing", () => {
   });
 });
 
-describe("sides", () => {
-  const host = { user: { username: "ada", display_name: "Ada L", avatar_url: null }, score: 3, here: true, rematch: false };
-  const guest = { user: null, score: 5, here: true, rematch: false };
-  const challenge = (role: Challenge["role"], other: Challenge["guest"] = guest): Challenge => ({
-    code: "abc",
-    settings: STANDARD,
-    phase: "playing",
-    round: 1,
-    role,
-    host,
-    guest: other,
-    seed: 1,
-    starts_in_ms: 0,
+const player = (seat: number, score: number, more: Partial<ChallengePlayer> = {}): ChallengePlayer => ({
+  id: `p${seat}`,
+  seat,
+  user: null,
+  host: seat === 1,
+  playing: true,
+  score,
+  here: true,
+  ...more,
+});
+
+describe("standings", () => {
+  it("orders by score, and gives equal scores one place", () => {
+    const rows = standings([player(1, 5), player(2, 9), player(3, 5), player(4, 2), player(5, 30, { playing: false })]);
+    expect(rows.map((row) => [row.player.seat, row.place])).toEqual([
+      [2, 1],
+      [1, 2],
+      [3, 2],
+      [4, 4],
+    ]);
   });
 
-  it("puts whoever is looking on their own side", () => {
-    expect(sides(challenge("host"))).toEqual({ me: host, opponent: guest });
-    expect(sides(challenge("guest"))).toEqual({ me: guest, opponent: host });
-    expect(sides(challenge(null, null))).toEqual({ me: null, opponent: host });
+  it("takes the page's own count for its player", () => {
+    const rows = standings([player(1, 5), player(2, 9)], { id: "p1", score: 11 });
+    expect(rows.map((row) => [row.player.seat, row.score, row.place])).toEqual([
+      [1, 11, 1],
+      [2, 9, 2],
+    ]);
+  });
+});
+
+describe("race", () => {
+  const others = [player(2, 9), player(3, 5), player(4, 9)];
+  it("places a player among the others, against the best of them", () => {
+    expect(race(7, others)).toEqual({ place: 3, of: 4, rival: others[0] });
+    expect(race(9, others).place).toBe(1); // level with the leaders
+    expect(race(12, others)).toEqual({ place: 1, of: 4, rival: others[0] }); // the runner-up
+  });
+  it("has nobody to measure against alone", () => {
+    expect(race(3, [])).toEqual({ place: 1, of: 1, rival: null });
+  });
+});
+
+it("counts places as they are said", () => {
+  expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 50].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "50th"]);
+});
+
+describe("players", () => {
+  const host = player(1, 3, { user: { username: "ada", display_name: "Ada L", avatar_url: null } });
+  const guest = player(4, 5);
+  const challenge: Challenge = { code: "abc", settings: STANDARD, phase: "playing", round: 1, role: "player", me: "p4", players: [host, guest], can_start: false, full: false, seed: 1, starts_in_ms: 0 };
+
+  it("finds the one looking and the host", () => {
+    expect([ownPlayer(challenge), hostOf(challenge)]).toEqual([guest, host]);
+    expect(ownPlayer({ ...challenge, me: null })).toBeNull();
   });
 
-  it("names a player without an account", () => {
-    expect([playerName(host), playerName(guest)]).toEqual(["Ada L", "Opponent"]);
-    expect([nameInText(host), nameInText(guest), nameInText(guest, true)]).toEqual(["Ada L", "your opponent", "Your opponent"]);
-    expect([inviteTitle(host), inviteTitle(guest)]).toEqual(["Ada L challenged you to a 1v1", "You've been challenged to a 1v1"]);
+  it("names a player without an account by their seat", () => {
+    expect([playerName(host), playerName(guest)]).toEqual(["Ada L", "Player 4"]);
+    expect([inviteTitle(host), inviteTitle(guest), inviteTitle(null)]).toEqual(["Ada L invited you to Versus", "You're invited to Versus", "You're invited to Versus"]);
   });
 });
 

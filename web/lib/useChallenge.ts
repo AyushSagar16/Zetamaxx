@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, NetworkError, api } from "./api";
-import { newToken, readToken, saveProgress, saveToken, sides, startMoment } from "./challenge";
+import { newToken, ownPlayer, readToken, saveProgress, saveToken, startMoment } from "./challenge";
 import { useMe } from "./hooks";
 import type { GameSettings } from "./settings";
 import type { Challenge } from "./types";
 
 const PLAYER_EVERY = 1000;
-/** Someone who has not accepted, and has only the page to read. */
+/** Someone who has not joined, and has only the page to read. */
 const VISITOR_EVERY = 3000;
 
 /** How long one call may take before it is given up for the next, which goes at once with the same
@@ -17,7 +17,7 @@ const VISITOR_EVERY = 3000;
  *  that is only slow. */
 const SYNC_LIMIT = 4000;
 const LAST_LIMIT = 1500;
-/** How long accepting, starting and the like may take before the player is told it failed. */
+/** How long joining, starting and the like may take before the player is told it failed. */
 const ACT_LIMIT = 10_000;
 
 /** A call that ends when its signal does, even if what it is stuck on is not the request itself
@@ -28,7 +28,7 @@ function callUntil<T>(signal: AbortSignal, path: string, method: string, body: u
 }
 
 /** A challenge, kept in step with the server for as long as the page is open: each call takes this
- *  player's score up and brings the other's down. (This is the one kind of game with network
+ *  player's score up and brings everyone else's down. (This is the one kind of game with network
  *  calls during play. They run beside it; nothing in the game waits for them.) */
 export function useChallenge(code: string) {
   const { isLoaded, isSignedIn } = useMe();
@@ -36,7 +36,7 @@ export function useChallenge(code: string) {
   const [error, setError] = useState<unknown>(null);
   // When the game starts, on this page's clock. Taken from the quickest answer so far: the less
   // time an answer spent on the way, the less there is to guess about when it was written.
-  // A rematch has a start of its own, so this goes with its round.
+  // Each round has a start of its own, so this goes with its round.
   const [start, setStart] = useState<{ round: number; moment: number } | null>(null);
   const best = useRef({ round: 0, trip: Infinity });
   const mine = useRef({ round: 1, score: 0, done: false });
@@ -44,13 +44,13 @@ export function useChallenge(code: string) {
   // Whether this page has been told it is a player's, and when the newest answer taken in was asked for.
   const playing = useRef(false);
   const newest = useRef(0);
-  // When accepting or starting last went through. A sync sent before that tells of the time before it.
+  // When joining or starting last went through. A sync sent before that tells of the time before it.
   const actedAt = useRef(0);
   const acting = useRef(false); // one of those is on its way: its answer is the one to show next
   const shown = useRef<GameSettings | undefined>(undefined);
   const counted = useRef({ round: 0, score: 0 }); // this player's score as the server last had it
 
-  /** Takes in an answer about this challenge: from a sync, or from accepting or starting it. */
+  /** Takes in an answer about this challenge: from a sync, or from joining or starting it. */
   const receive = useCallback((next: Challenge, sentAt: number) => {
     const receivedAt = performance.now();
     if (sentAt < newest.current) return; // overtaken by a later one
@@ -62,7 +62,7 @@ export function useChallenge(code: string) {
     playing.current = next.role !== null;
     setChallenge(next);
     shown.current = next.settings;
-    counted.current = { round: next.round, score: sides(next).me?.score ?? 0 };
+    counted.current = { round: next.round, score: ownPlayer(next)?.score ?? 0 };
     const { round } = next;
     const trip = receivedAt - sentAt;
     if (next.role === null || next.starts_in_ms === null || (best.current.round === round && trip >= best.current.trip)) return;
@@ -93,17 +93,17 @@ export function useChallenge(code: string) {
     [code, receive],
   );
 
-  /** Takes the free seat, starts the game, or asks for a rematch. */
+  /** Takes a place in the game, or starts it: the first round or the next. */
   const act = useCallback(
-    (action: "accept" | "start" | "rematch") => {
-      if (action === "accept" && !readToken(code)) saveToken(code, newToken());
-      // Accepting says which settings were on the page, in case the host has just changed them.
-      return ask(`/${action}`, "POST", action === "accept" ? { settings: shown.current } : {});
+    (action: "join" | "start") => {
+      if (action === "join" && !readToken(code)) saveToken(code, newToken());
+      // Joining says which settings were on the page, in case the host has just changed them.
+      return ask(`/${action}`, "POST", action === "join" ? { settings: shown.current } : {});
     },
     [code, ask],
   );
 
-  /** New settings under the same link: the host's, until someone accepts. */
+  /** New settings under the same link: the host's, until someone joins. */
   const changeSettings = useCallback((settings: GameSettings) => ask("", "PATCH", { settings }), [ask]);
 
   useEffect(() => {
@@ -130,7 +130,7 @@ export function useChallenge(code: string) {
         },
         (mine.current.done ? LAST_LIMIT : SYNC_LIMIT) * 2 ** Math.min(givenUp, 3),
       );
-      // After the game too: the opponent may ask for a rematch.
+      // After the game too: the host may start the next round.
       let wait: number | null = PLAYER_EVERY;
       try {
         const sentAt = performance.now();
