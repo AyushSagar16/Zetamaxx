@@ -316,11 +316,11 @@ holds its invite link, who is shown a preview (below).
 solves the most wins. It was the 1v1, which is now its smallest case, so the code, the address
 and the table still say "challenge".
 - **The link is the only way in.** `/challenge` (open to guests too) sets the duration, operations
-  and ranges and makes the link, `/challenge/{code}`; it is reached from "Versus" in the header
+  and ranges and makes the link, `/challenge/{code}`; it is reached from "Versus" in the header ("VS" under 500px, where the row has no room for more)
   only (a result has no link to it: beside "Play again" it read as another game with the same players). Nobody is chosen and nobody is notified, so friends' and group members' menus do not
   offer it: the host sends the link themselves. Anyone who opens it, signed in or not, can join,
   at any time; then the host starts the game.
-- **The players are rows** of `challenge_players`, each with a `seat` (1 for the host, then in
+- **The players are rows** of `challenge_players` (deleted with their challenge by the database, `ON DELETE CASCADE`, so that the release before it can still delete an expired challenge after a rollback), each with a `seat` (1 for the host, then in
   order of joining). The `host_*` and `guest_*` columns of `challenges` are from when it had two
   seats; nothing reads them, and they stay because migrations never drop a column. A place is
   taken in one statement that counts the players, so a full game stays at 50 under a race.
@@ -336,7 +336,7 @@ and the table still say "challenge".
   time picked from a row of large numbers and each operation on a line with its ranges, every
   line running from the column's left edge to its right. The lobby has the same
   column and lines (`ChallengeLobby.tsx`), in every state and for every player: a heading,
-  "Players" (everyone who has joined, by seat), "Game" and the one action.
+  "Players" (everyone who has joined, by seat; past six the list scrolls inside itself), "Game" and the one action.
 - The one button ("Create challenge link", "Copy link", "Join game", "Start the game";
   `components/ActionBar.tsx`) is always 32px under the page's content, never padded out to line
   up from page to page: the pages are about as tall as each other, so it stays near the last
@@ -374,7 +374,8 @@ and the table still say "challenge".
 - **The next round**: on the result the host has "Play again", which starts it (countdown
   included) for everyone whose page is open: the same row, link and settings, a new seed and
   `round + 1`. There is no rematch to ask for or accept. Once the host's page is closed
-  (`can_start`), any player may start it instead. Each score carries its round, so a late one
+  (`can_start`), any player may start it instead. Never the first game: a host who is away
+  then is sending the link to someone. Each score carries its round, so a late one
   cannot count in the next game, and everything the page keeps about a game goes by round too.
 - No player needs an account. One without is known by the token they got on making or
   joining the challenge (`zetamaxx.challengeTokens` in `localStorage`, the last ten), and is
@@ -385,7 +386,7 @@ and the table still say "challenge".
   place of the dot after it, a mark: a green triangle up (ahead), a yellow dot (within one problem), a red
   triangle down (behind), in `--ahead`, `--even` and `--danger`. It measures against the best of
   the others: the leader, or the runner-up for whoever leads (`race`). With more than two
-  players only the place follows it ("3rd of 12"): nobody else's name or score, which read as a
+  players only the place follows it ("3rd of 12"; "3rd" on the narrowest phones): nobody else's name or score, which read as a
   second score of the player's own. With two, the opponent's name and score follow instead; one
   without an account is "Opponent" there, since "Player 2 5" reads as two figures.
   Hiding the score hides the opponent's too and leaves the mark and the place. No restart, and classic mode does not apply.

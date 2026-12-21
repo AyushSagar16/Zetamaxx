@@ -253,11 +253,47 @@ async def test_anyone_can_start_once_the_host_has_left(client, make_user, clock)
     ada, alan = await make_user("ada"), await make_user("alan")
     code = await create(client, ada)
     await join(client, code, alan)
+    # Never the first game: a host who is away then is sending the link to someone.
+    clock.shift(timedelta(seconds=11))
+    assert (await sync(client, code, alan))["can_start"] is False
+    assert (await begin(client, code, alan)).status_code == 403
+    await sync(client, code, ada)
+    await begin(client, code, ada)
+    clock.shift(timedelta(seconds=35))
+    await sync(client, code, ada, score=5, done=True)
+    over = await sync(client, code, alan, score=6, done=True)
+    assert (over["phase"], over["can_start"]) == ("finished", False)
     assert (await begin(client, code, alan)).status_code == 403
     clock.shift(timedelta(seconds=11))
     assert (await sync(client, code, alan))["can_start"] is True
     started = (await begin(client, code, alan)).json()
-    assert (started["phase"], [player["playing"] for player in started["players"]]) == ("playing", [False, True])
+    assert (started["round"], [player["playing"] for player in started["players"]]) == (2, [False, True])
+
+
+async def test_joining_twice_at_once_with_and_without_an_account(client, make_user):
+    """One browser's token, sent signed out and signed in at the same moment: one of them has the
+    place under it, and the other is answered all the same."""
+    import asyncio
+
+    alan = await make_user("alan")
+    code = await create(client, await make_user("ada"))
+    token = "t" * 43
+    both = await asyncio.gather(join(client, code, token=token), join(client, code, alan, token=token))
+    assert [r.status_code for r in both] == [200, 200], [r.text for r in both]
+    assert len((await sync(client, code))["players"]) in (2, 3)
+
+
+async def test_an_older_release_can_still_delete_an_expired_challenge(client, make_user, clock):
+    """After a deploy that is rolled back, the release before this one deletes expired challenges
+    without knowing of their players."""
+    from sqlalchemy import delete
+
+    code = await create(client, await make_user("ada"))
+    await join(client, code)
+    async with SessionLocal() as session:
+        await session.execute(delete(Challenge).where(Challenge.code == code))
+        await session.commit()
+        assert (await session.execute(select(func.count()).select_from(ChallengePlayer))).scalar() == 0
 
 
 async def test_settings_can_change_until_someone_joins(client, make_user):

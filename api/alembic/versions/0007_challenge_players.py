@@ -31,7 +31,9 @@ def upgrade() -> None:
     players = op.create_table(
         "challenge_players",
         sa.Column("id", sa.String(36), primary_key=True),
-        sa.Column("challenge_id", sa.String(36), sa.ForeignKey("challenges.id"), nullable=False),
+        # Deleted with their challenge by the database itself: the release before this one deletes
+        # expired challenges without knowing of this table, and must still be able to after a rollback.
+        sa.Column("challenge_id", sa.String(36), sa.ForeignKey("challenges.id", ondelete="CASCADE"), nullable=False),
         sa.Column("seat", sa.Integer, nullable=False),
         sa.Column("is_host", sa.Boolean, nullable=False, server_default=sa.false()),
         sa.Column("token", sa.String(43)),

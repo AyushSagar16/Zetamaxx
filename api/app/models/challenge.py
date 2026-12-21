@@ -19,7 +19,9 @@ class ChallengePlayer(Base):
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
-    challenge_id: Mapped[str] = mapped_column(ForeignKey("challenges.id"), nullable=False, index=True)
+    challenge_id: Mapped[str] = mapped_column(
+        ForeignKey("challenges.id", ondelete="CASCADE"), nullable=False, index=True
+    )
     seat: Mapped[int] = mapped_column(Integer, nullable=False)  # 1 for the host, then in order of joining
     is_host: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     token: Mapped[str | None] = mapped_column(String(43))

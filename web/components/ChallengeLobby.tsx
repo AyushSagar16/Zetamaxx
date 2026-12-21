@@ -13,14 +13,14 @@ import { cn } from "@/lib/utils";
 // the settings are on the page that makes one (ChallengeSettings): lines with a rule between
 // them, a name at the left edge and what there is to say about it at the right.
 
-function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+function Section({ title, aside, className, children }: { title: string; aside?: ReactNode; className?: string; children: ReactNode }) {
   return (
     <section className="pt-8">
       <div className="flex h-5 items-center justify-between">
         <h2 className="text-sm text-muted">{title}</h2>
         {aside}
       </div>
-      <ul className="mt-3 divide-y divide-border border-y border-border text-sm">{children}</ul>
+      <ul className={cn("mt-3 divide-y divide-border border-y border-border text-sm", className)}>{children}</ul>
     </section>
   );
 }
@@ -45,7 +45,8 @@ function PlayerRow({ player, name, tag, status }: { player: ChallengePlayer | nu
  *  be filled: the host's first player, or the reader's own until they join. */
 export function PlayersList({ challenge: { role, me, players, full }, aside }: { challenge: Challenge; aside?: ReactNode }) {
   return (
-    <Section title={players.length > 2 ? `Players · ${players.length}` : "Players"} aside={aside}>
+    // Past six players the list scrolls inside itself, so the page's button stays within reach.
+    <Section title={players.length > 2 ? `Players · ${players.length}` : "Players"} aside={aside} className="max-h-[22.5rem] overflow-y-auto">
       {players.map((player) => (
         <PlayerRow
           key={player.id}

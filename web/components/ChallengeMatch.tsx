@@ -162,7 +162,7 @@ export function ChallengeMatch({ seed, settings: latest, startAt, savedScore, ot
               <StandingMark mine={view.score} theirs={rival.score} />
               {of > 2 ? (
                 <span data-testid="place">
-                  {ordinal(place)} of {of}
+                  {ordinal(place)} <span className="max-[360px]:hidden">of {of}</span>
                 </span>
               ) : (
                 <>

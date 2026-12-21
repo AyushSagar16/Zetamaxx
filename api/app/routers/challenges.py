@@ -42,7 +42,7 @@ AWAY_AFTER = timedelta(seconds=10)
 SEEN_EVERY = timedelta(seconds=3)  # how often that is written down
 
 TOKEN = re.compile(r"[\w-]{43}", re.ASCII)  # 32 random bytes, as `token_urlsafe` writes them
-SETTINGS_CHANGED = APIError(409, "settings_changed", "The settings have just changed. Take a look and accept again")
+SETTINGS_CHANGED = APIError(409, "settings_changed", "The settings have just changed. Take a look and join again")
 
 Role = Literal["host", "player"]
 
@@ -149,10 +149,13 @@ def _here(player: ChallengePlayer, now: datetime) -> bool:
 
 
 def _may_start(challenge: Challenge, me: ChallengePlayer | None, now: datetime) -> bool:
-    """The host starts every game. Once their page is closed, any player may."""
+    """The host starts every game. Once a game has been played and their page is closed, any player
+    may start the next. Never the first: a host who is away then is most likely sending the link."""
     if me is None:
         return False
-    return me.is_host or not any(_here(player, now) for player in challenge.players if player.is_host)
+    if me.is_host or challenge.starts_at is None:
+        return me.is_host
+    return not any(_here(player, now) for player in challenge.players if player.is_host)
 
 
 def _out(challenge: Challenge, me: ChallengePlayer | None, viewer: User | None) -> dict:
@@ -294,6 +297,8 @@ async def join_challenge(
             # The same player, joining twice at once (two tabs, or a press repeated): the first is theirs.
             await session.rollback()
             taken = None
+            if user is not None:
+                await session.refresh(user)  # the rollback let go of what was read of them
         if taken is not None and taken.rowcount == 0:
             raise APIError(409, "challenge_full", f"This game is full: it already has {MAX_PLAYERS} players")
         if taken is not None:

@@ -84,7 +84,7 @@ async def get_or_create_user(session: AsyncSession, clerk_user_id: str) -> User:
             await session.commit()
         except httpx.HTTPError as exc:
             log.warning("could not refresh profile for %s: %s", clerk_user_id, exc)
-            # The copy here will do. Not asked again at once: a page in a 1v1 calls every second, and
+            # The copy here will do. Not asked again at once: a page in a Versus game calls every second, and
             # each call would wait for Clerk.
             user.updated_at = utcnow() - PROFILE_MAX_AGE + PROFILE_RETRY
             await session.commit()

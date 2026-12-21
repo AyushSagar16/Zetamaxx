@@ -180,7 +180,7 @@ function Lobby({
   if (role === null && full) {
     line = "This game is full: all 50 places are taken.";
   } else if (role === null && phase !== "open") {
-    line = "A game is under way. Join now to play the next one.";
+    line = phase === "playing" ? "A game is under way. Join now to play the next one." : "Join now to play the next game.";
   } else if (role === "host" && alone) {
     title = "Send your players the link";
     line = "Up to 50 can join. You start the game.";
@@ -280,7 +280,7 @@ function ChallengeResult({ challenge, played, act }: { challenge: Challenge; pla
   let colour = "";
   if (!mine) {
     // Joined after the start, or away when it came: this game is only watched.
-    title = final ? (first ? `${playerName(first.player)} won` : "Game over") : "Game in progress";
+    title = !final ? "Game in progress" : !first ? "Game over" : second?.place === 1 ? "Tied for 1st" : `${playerName(first.player)} won`;
     line = "You're in the next one.";
   } else if (final) {
     const tied = rows.filter((row) => row.place === mine.place).length > 1;
