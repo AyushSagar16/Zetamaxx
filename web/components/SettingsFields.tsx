@@ -109,7 +109,7 @@ export function RangeFields({
 export const CHECK_LABEL = "mb-0 flex w-fit items-center gap-2.5 text-sm font-medium text-text";
 
 /** A game's settings, to be edited: its duration, the operations and their number ranges. The
- *  settings window's form; a 1v1's page lays the same parts out itself (ChallengeSettings). What is typed can be invalid for
+ *  settings window's form; a Versus game's page lays the same parts out itself (ChallengeSettings). What is typed can be invalid for
  *  a moment; whoever uses this checks it (`validateSettings`) and says what is wrong. */
 export function SettingsFields({ settings: draft, onChange }: { settings: GameSettings; onChange: (next: GameSettings) => void }) {
   const update = (change: (next: GameSettings) => void) => {

@@ -9,14 +9,13 @@ import { ChallengeMatch } from "@/components/ChallengeMatch";
 import { GameList, LobbyListsSkeleton, PlayersList } from "@/components/ChallengeLobby";
 import { CheckIcon } from "@/components/FriendButton";
 import { ResultsDetails } from "@/components/Results";
+import { Standings } from "@/components/Standings";
 import { Skeleton } from "@/components/Skeleton";
-import { Versus } from "@/components/Versus";
 import { ChallengeForm, FORM_WIDTH, FormHeading } from "@/components/views/NewChallengeView";
 import { NarrowPage } from "@/components/layout";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { CheckIcon as TickIcon } from "@/components/ui/icons";
 import { ApiError, errorMessage } from "@/lib/api";
-import { challengeLink, inviteTitle, nameInText, playerName, readProgress, sides } from "@/lib/challenge";
+import { challengeLink, hostOf, inviteTitle, ordinal, ownPlayer, playerName, readProgress, standings } from "@/lib/challenge";
 import type { SolvedProblem } from "@/lib/engine";
 import { useMe } from "@/lib/hooks";
 import type { Challenge } from "@/lib/types";
@@ -98,8 +97,31 @@ function CopyLink({ link }: { link: string }) {
   );
 }
 
+/** The same, as a link in a heading: the host's once someone has joined and the button is "Start
+ *  the game", since more players can still be sent the link. */
+function CopyLinkInline({ link }: { link: string }) {
+  const [copied, setCopied] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const copy = async () => {
+    clearTimeout(timer.current);
+    try {
+      await navigator.clipboard.writeText(link);
+      setCopied(true);
+      timer.current = setTimeout(() => setCopied(false), 1500);
+    } catch {
+      window.prompt("Copy the link:", link); // the clipboard is kept from the page
+    }
+  };
+  return (
+    <Button variant="link" className="h-5 px-0" onClick={copy} data-testid="copy-link-again">
+      <span role="status">{copied ? "Link copied" : "Copy link"}</span>
+    </Button>
+  );
+}
+
 /** How long the host's Start button ignores a press after it appears. It takes the place of "Copy
- *  link", and the opponent may accept just as that is being pressed. */
+ *  link", and the first player may join just as that is being pressed. */
 const START_GUARD = 700;
 
 function StartButton({ starting, onStart }: { starting: boolean; onStart: () => void }) {
@@ -126,9 +148,10 @@ function NamedTitle({ name, children }: { name: string; children: string }) {
   );
 }
 
-/** Everything before the game: the link for the host to send, the challenge for whoever opens
- *  it, and the wait for the host once it is accepted. One layout for all of them: a heading,
- *  who is playing and what, and the one thing to do. */
+/** Everything before the game: the link for the host to send, the invitation for whoever opens
+ *  it, and the wait for the host once they have joined. One layout for all of them: a heading,
+ *  who is playing and what, and the one thing to do. Someone who opens the link later, with a
+ *  game under way or over, is shown the same page and plays the next round. */
 function Lobby({
   challenge,
   act,
@@ -136,28 +159,35 @@ function Lobby({
   onEdit,
 }: {
   challenge: Challenge;
-  act: (action: "accept" | "start") => Promise<void>;
+  act: (action: "join" | "start") => Promise<void>;
   refresh: () => void;
   onEdit: () => void;
 }) {
   const { isSignedIn } = useMe();
-  const { code, phase, role, host, settings } = challenge;
-  const { opponent } = sides(challenge);
+  const { code, phase, role, players, settings, full } = challenge;
+  const host = hostOf(challenge);
+  const others = players.filter((player) => !player.host);
+  const alone = others.length === 0;
   const action = useMutation({
     mutationFn: act,
     networkMode: "always", // offline it fails and says so, rather than waiting to go through by surprise
-    onError: refresh, // someone else may have just taken the seat, or the settings changed: the page then shows it
+    onError: refresh, // the game may have just filled up, or the settings changed: the page then shows it
   });
+  const link = challengeLink(window.location.origin, code);
 
-  let title: ReactNode = host.user ? <NamedTitle name={playerName(host)}>challenged you to a 1v1</NamedTitle> : inviteTitle(host);
+  let title: ReactNode = host?.user ? <NamedTitle name={playerName(host)}>invited you to Versus</NamedTitle> : inviteTitle(host);
   let line = "Same problems, same time. Most solved wins.";
-  if (role === "host" && phase === "open") {
-    title = "Send your opponent the link";
-    line = "Whoever accepts first plays you.";
+  if (role === null && full) {
+    line = "This game is full: all 50 places are taken.";
+  } else if (role === null && phase !== "open") {
+    line = "A game is under way. Join now to play the next one.";
+  } else if (role === "host" && alone) {
+    title = "Send your players the link";
+    line = "Up to 50 can join. You start the game.";
   } else if (role === "host") {
-    title = <NamedTitle name={nameInText(opponent!, true)}>accepted</NamedTitle>;
-    line = opponent!.here ? "Start whenever you're ready." : "They may have closed the page and could miss the start.";
-  } else if (role === "guest") {
+    title = others.length === 1 ? <NamedTitle name={playerName(others[0])}>joined</NamedTitle> : `${others.length} players joined`;
+    line = others.some((player) => player.here) ? "Start whenever you're ready. More can still join." : "They may have closed the page and could miss the start.";
+  } else if (role === "player") {
     title = "You're in";
     line = "Right answers count without pressing Enter.";
   }
@@ -172,14 +202,18 @@ function Lobby({
         <PlayersList
           challenge={challenge}
           aside={
-            role === null &&
-            !isSignedIn && (
-              <p className="text-sm text-muted">
-                Playing as a guest ·{" "}
-                <Link href={`/sign-in?redirect_url=${encodeURIComponent(`/challenge/${code}`)}`} className={LINK}>
-                  Sign in
-                </Link>
-              </p>
+            role === "host" && !alone ? (
+              <CopyLinkInline link={link} />
+            ) : (
+              role === null &&
+              !isSignedIn && (
+                <p className="text-sm text-muted">
+                  Playing as a guest ·{" "}
+                  <Link href={`/sign-in?redirect_url=${encodeURIComponent(`/challenge/${code}`)}`} className={LINK}>
+                    Sign in
+                  </Link>
+                </p>
+              )
             )
           }
         />
@@ -187,7 +221,7 @@ function Lobby({
           settings={settings}
           aside={
             role === "host" &&
-            phase === "open" && (
+            alone && (
               <Button variant="link" className="h-5 px-0" onClick={onEdit}>
                 Change settings
               </Button>
@@ -195,8 +229,8 @@ function Lobby({
           }
         />
 
-        {role === "host" && phase === "open" ? (
-          <CopyLink link={challengeLink(window.location.origin, code)} />
+        {role === "host" && alone ? (
+          <CopyLink link={link} />
         ) : (
           <ActionBar
             note={
@@ -207,16 +241,16 @@ function Lobby({
               )
             }
           >
-            {role === "host" && <StartButton starting={action.isPending} onStart={() => action.mutate("start")} />}
-            {role === "guest" && (
-              // Where the button was, and its size, so accepting moves nothing.
+            {role !== null && challenge.can_start && <StartButton starting={action.isPending} onStart={() => action.mutate("start")} />}
+            {role !== null && !challenge.can_start && (
+              // Where the button was, and its size, so joining moves nothing.
               <p className="flex h-11 items-center justify-center rounded-lg bg-accent/10 px-4 text-sm font-medium text-accent-ink">
-                <span className="truncate">Waiting for {nameInText(host)} to start…</span>
+                <span className="truncate">Waiting for {host?.user ? playerName(host) : "the host"} to start…</span>
               </p>
             )}
             {role === null && (
-              <Button variant="primary" className={ACTION} busy={action.isPending} onClick={() => action.mutate("accept")} data-testid="accept-challenge">
-                {action.isPending ? "Accepting…" : "Accept challenge"}
+              <Button variant="primary" className={ACTION} busy={action.isPending} disabled={full} onClick={() => action.mutate("join")} data-testid="join-challenge">
+                {action.isPending ? "Joining…" : full ? "Game full" : "Join game"}
               </Button>
             )}
           </ActionBar>
@@ -226,82 +260,81 @@ function Lobby({
   );
 }
 
-/** Asks for a rematch, or accepts the opponent's. Once asked it turns into a tinted note with a
- *  tick. It is always as wide as its longest label, so nothing beside it moves. */
-function RematchButton({ asked, wanted, disabled, onAsk }: { asked: boolean; wanted: boolean; disabled: boolean; onAsk: () => void }) {
-  const label = asked ? "Requested" : wanted ? "Accept rematch" : "Rematch";
-  const [first] = useState(label); // the label eases in when it changes, not with the page
-  return (
-    <Button
-      variant="primary"
-      disabled={disabled || asked}
-      onClick={onAsk}
-      className={cn(asked && "border-transparent bg-accent/10 text-accent-ink hover:border-transparent hover:bg-accent/10 disabled:opacity-100 data-disabled:opacity-100")}
-      data-testid="rematch"
-    >
-      <span className="grid place-items-center *:[grid-area:1/1]">
-        <span className="invisible" aria-hidden="true">
-          Accept rematch
-        </span>
-        <span key={label} className={cn("inline-flex items-center gap-1.5", label !== first && "label-in")}>
-          {asked && <TickIcon drawn className="-ml-1" />}
-          {label}
-        </span>
-      </span>
-    </Button>
-  );
-}
-
-/** How it ended, and the way to another: a rematch starts as soon as both have asked for one. */
-function ChallengeResult({ challenge, played, act }: { challenge: Challenge; played: Played | null; act: (action: "rematch") => Promise<void> }) {
-  const rematch = useMutation({ mutationFn: () => act("rematch"), networkMode: "always" });
-  const { me, opponent } = sides(challenge);
-  const name = nameInText(opponent!);
-  const Name = nameInText(opponent!, true);
+/** A game's leaderboard, while it is played by others and once it is over, and the way to the
+ *  next one: whoever may start it has "Play again", and everyone on the page is then in it. */
+function ChallengeResult({ challenge, played, act }: { challenge: Challenge; played: Played | null; act: (action: "start") => Promise<void> }) {
+  const again = useMutation({ mutationFn: () => act("start"), networkMode: "always" });
+  const me = ownPlayer(challenge)!;
+  const host = hostOf(challenge);
   const final = challenge.phase === "finished";
-  // The page's own count until the result is final. Then it is the server's for both players, or
-  // after a lost connection each could be told they won.
+  // The page's own count until the result is final. Then it is the server's for every player, or
+  // after a lost connection two could each be told they won.
   const counted = played?.score ?? 0;
-  const mine = final ? me!.score : Math.max(me!.score, counted);
-  const theirs = opponent!.score;
-  const by = Math.abs(mine - theirs);
-  const title = !final ? "Time's up" : mine === theirs ? "It's a draw" : mine > theirs ? "You won" : `${playerName(opponent!)} won`;
+  const rows = standings(challenge.players, final || !me.playing ? undefined : { id: me.id, score: Math.max(me.score, counted) });
+  const mine = rows.find((row) => row.player.id === me.id);
+  const [first, second] = rows;
+  const waiting = challenge.players.filter((player) => !player.playing && player.here && player.id !== me.id).length;
+
+  let title = "Time's up";
+  let line = "Waiting for the last scores…";
+  let colour = "";
+  if (!mine) {
+    // Joined after the start, or away when it came: this game is only watched.
+    title = final ? (first ? `${playerName(first.player)} won` : "Game over") : "Game in progress";
+    line = "You're in the next one.";
+  } else if (final) {
+    const tied = rows.filter((row) => row.place === mine.place).length > 1;
+    const gap = mine.place === 1 ? mine.score - (second?.score ?? mine.score) : first.score - mine.score;
+    const problems = `${gap} ${gap === 1 ? "problem" : "problems"}`;
+    if (mine.place === 1 && !tied) {
+      title = "You won";
+      colour = "text-ahead";
+      line = rows.length === 1 ? "Nobody else played this one" : `By ${problems}`;
+    } else if (mine.place === 1) {
+      title = rows.length === 2 ? "It's a draw" : "Tied for 1st";
+      line = "Same score";
+    } else if (rows.length === 2) {
+      title = `${playerName(first.player)} won`;
+      colour = "text-danger";
+      line = `By ${problems}`;
+    } else {
+      title = `You came ${ordinal(mine.place)}`;
+      line = `${problems} behind ${playerName(first.player)}`;
+    }
+  }
+
   return (
     <main className="mx-auto w-full max-w-content flex-1 px-6 pb-10">
       <section className="fade-in mx-auto mt-[10vh] w-full max-w-xl" aria-label="Results">
         <header className="text-center" aria-live="polite">
-          <h1
-            className={cn("text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]", final && mine !== theirs && (mine > theirs ? "text-ahead" : "text-danger"))}
-            data-testid="challenge-result"
-          >
+          <h1 className={cn("text-3xl font-semibold tracking-tight [overflow-wrap:anywhere]", colour)} data-testid="challenge-result">
             {title}
           </h1>
-          <p className="mt-1 text-sm text-muted">
-            {!final ? `Waiting for ${name}'s final score…` : by === 0 ? "Same score" : `By ${by} ${by === 1 ? "problem" : "problems"}`}
-          </p>
+          <p className="mt-1 text-sm text-muted">{line}</p>
         </header>
-        <Versus me={me!} opponent={opponent!} scores={{ mine, theirs }} className="mx-auto mb-4 mt-8 max-w-sm" />
+        <Standings rows={rows} me={me.id} className="mx-auto mb-4 mt-8 max-w-sm" />
+        {waiting > 0 && (
+          <p className="mx-auto -mt-1 mb-4 max-w-sm text-center text-sm text-muted">
+            {waiting === 1 ? "1 more player is" : `${waiting} more players are`} in for the next one
+          </p>
+        )}
         <ResultsDetails
           problems={played?.problems ?? []}
           status={
-            rematch.isError && !me!.rematch ? <span className="text-danger">{errorMessage(rematch.error)}</span>
-            : final && !opponent!.here ? <span>{Name} has left the page</span>
-            : me!.rematch ? <span>Waiting for {name} to accept the rematch…</span>
-            : opponent!.rematch ? <span className="font-medium text-text">{Name} wants a rematch</span>
-            : final && counted > mine ? <span>Your last {counted - mine === 1 ? "answer" : `${counted - mine} answers`} arrived too late to count.</span>
-            : <span>1v1 games aren&apos;t saved to your match history.</span>
+            again.isError ? <span className="text-danger">{errorMessage(again.error)}</span>
+            : final && mine && counted > mine.score ? <span>Your last {counted - mine.score === 1 ? "answer" : `${counted - mine.score} answers`} arrived too late to count.</span>
+            : final && !challenge.can_start ? <span>Waiting for {host?.user ? playerName(host) : "the host"} to start the next game…</span>
+            : <span>Versus games aren&apos;t saved to your match history.</span>
           }
           actions={
             <>
-              <RematchButton
-                // At once on the press; accepting starts the game instead, so there it stays as it is.
-                asked={me!.rematch || (rematch.isPending && !opponent!.rematch)}
-                wanted={opponent!.rematch}
-                disabled={!final || rematch.isPending}
-                onAsk={() => rematch.mutate()}
-              />
+              {challenge.can_start && (
+                <Button variant="primary" busy={again.isPending} onClick={() => again.mutate()} data-testid="play-again">
+                  Play again
+                </Button>
+              )}
               <Link href="/challenge" className={buttonVariants({ variant: "secondary" })}>
-                New challenge
+                New game
               </Link>
             </>
           }
@@ -313,35 +346,33 @@ function ChallengeResult({ challenge, played, act }: { challenge: Challenge; pla
 
 function ChallengePage({ code }: { code: string }) {
   const { challenge, error, startAt, report, act, changeSettings, refresh } = useChallenge(code);
-  // The host changing the settings, here on the challenge's own page, so an opponent who
-  // accepts meanwhile is not missed: the lobby then comes back by itself.
+  // The host changing the settings, here on the challenge's own page, so a player who
+  // joins meanwhile is not missed: the lobby then comes back by itself.
   const [editing, setEditing] = useState(false);
   // This player's own game, once its clock has run out here.
   const [last, setLast] = useState<Played | null>(null);
 
   // The host is likely in another tab, sending the link: the tab's title tells them.
-  const accepted = challenge?.phase === "ready" && challenge.role === "host";
+  const joined = challenge?.phase === "open" && challenge.role === "host" ? challenge.players.length - 1 : 0;
   useEffect(() => {
-    if (!accepted) return;
+    if (joined === 0) return;
     const before = document.title;
-    document.title = "Challenge accepted! · Zetamaxx";
+    document.title = `${joined === 1 ? "1 player" : `${joined} players`} joined! · Zetamaxx`;
     return () => {
       document.title = before;
     };
-  }, [accepted]);
+  }, [joined]);
 
   // A result stays up after its challenge has expired.
   if (error instanceof ApiError && error.status === 404 && challenge?.phase !== "finished") {
-    return <Notice title="This challenge link doesn't work">It may have expired (a challenge lasts a day), or the link may be incomplete.</Notice>;
+    return <Notice title="This link doesn't work">It may have expired (a Versus game lasts a day), or the link may be incomplete.</Notice>;
   }
-  if (!challenge) return error ? <Notice title="Couldn't load this challenge">{errorMessage(error)}</Notice> : <ChallengeSkeleton />;
+  if (!challenge) return error ? <Notice title="Couldn't load this game">{errorMessage(error)}</Notice> : <ChallengeSkeleton />;
 
   const { phase, role, seed, round } = challenge;
-  const played = last?.round === round ? last : null; // not a game before the rematch
-  if (role === null && phase !== "open") {
-    return <Notice title="This challenge is taken">Two players are already in it. Ask for a new link to play.</Notice>;
-  }
-  if (phase === "open" && role === "host" && editing) {
+  const me = ownPlayer(challenge);
+  const played = last?.round === round ? last : null; // not a game before this round
+  if (phase === "open" && role === "host" && editing && challenge.players.length === 1) {
     return (
       <NarrowPage fromTop className={FORM_WIDTH}>
         <div className="appear">
@@ -360,17 +391,17 @@ function ChallengePage({ code }: { code: string }) {
       </NarrowPage>
     );
   }
-  if (phase === "open" || phase === "ready") return <Lobby challenge={challenge} act={act} refresh={refresh} onEdit={() => setEditing(true)} />;
-  if (phase === "playing" && !played && seed !== null && startAt !== null) {
-    const { me, opponent } = sides(challenge);
+  // Until they join, whenever that is, and for everyone until the first game starts.
+  if (!me || phase === "open") return <Lobby challenge={challenge} act={act} refresh={refresh} onEdit={() => setEditing(true)} />;
+  if (phase === "playing" && me.playing && !played && seed !== null && startAt !== null) {
     return (
       <ChallengeMatch
         key={round}
         seed={seed}
         settings={challenge.settings}
         startAt={startAt}
-        savedScore={Math.max(me!.score, readProgress(code, round))}
-        opponent={opponent!}
+        savedScore={Math.max(me.score, readProgress(code, round))}
+        others={challenge.players.filter((player) => player.playing && player.id !== me.id)}
         onScore={(score) => report(round, score)}
         onFinish={(score, problems) => {
           setLast({ round, score, problems });
@@ -382,7 +413,7 @@ function ChallengePage({ code }: { code: string }) {
   return <ChallengeResult challenge={challenge} played={played} act={act} />;
 }
 
-/** What a challenge's link opens, for both players and from start to finish: the lobby, the game
+/** What a challenge's link opens, for every player and from start to finish: the lobby, the game
  *  and the result are one address, so a reload at any point comes back to the same place. */
 export function ChallengeView() {
   const { code } = useParams<{ code: string }>();

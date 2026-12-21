@@ -101,8 +101,8 @@ export function Header() {
           <span className="max-[350px]:sr-only in-data-account:max-[500px]:sr-only">zetamaxx</span>
         </Link>
         <nav className="flex items-center gap-0.5 text-sm" aria-label="Main">
-          <Link href="/challenge" title="Start a 1v1" className={NAV_LINK}>
-            1v1
+          <Link href="/challenge" title="Start a Versus game" className={NAV_LINK}>
+            Versus
           </Link>
           <Link href="/train" title="Train your slow problems" className={NAV_LINK}>
             Train

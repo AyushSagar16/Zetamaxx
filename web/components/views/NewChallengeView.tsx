@@ -25,7 +25,7 @@ export function FormHeading({ title, children }: { title: ReactNode; children: R
   );
 }
 
-/** A 1v1's settings and the button that saves them: to make a challenge, or to change one. They
+/** A Versus game's settings and the button that saves them: to make a challenge, or to change one. They
  *  are also kept for the next challenge. */
 export function ChallengeForm({
   initial,
@@ -97,7 +97,7 @@ export function ChallengeForm({
   );
 }
 
-/** Where a 1v1 begins: its settings, and the button that makes a link to send. Reached from the
+/** Where a Versus game begins: its settings, and the button that makes a link to send. Reached from the
  *  header, and open to anyone, with an account or not.
  *
  *  It waits for neither Clerk nor the network (`api` waits for Clerk when the button is
@@ -121,7 +121,7 @@ export function NewChallengeView() {
   );
   return (
     <NarrowPage fromTop className={FORM_WIDTH}>
-      <FormHeading title="Start a 1v1">Same problems, same time. Most solved wins.</FormHeading>
+      <FormHeading title="Start a Versus game">Same problems, same time. Most solved wins.</FormHeading>
       <div key={String(inBrowser)} className={inBrowser ? "appear" : "invisible"}>
         <ChallengeForm
           initial={inBrowser ? readChallengeSettings() : STANDARD}

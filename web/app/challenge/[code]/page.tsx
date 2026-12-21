@@ -4,7 +4,7 @@ import { RequestTime } from "@/components/RequestTime";
 import { ChallengeSkeleton, ChallengeView } from "@/components/views/ChallengeView";
 import { apiGet } from "@/lib/og";
 import { SITE_CARD } from "@/lib/site";
-import { inviteTitle } from "@/lib/challenge";
+import { hostOf, inviteTitle } from "@/lib/challenge";
 import type { Challenge } from "@/lib/types";
 
 // What a chat writes beside the challenge's card (opengraph-image.tsx). Like the card it leaves the
@@ -13,11 +13,11 @@ export async function generateMetadata({ params }: PageProps<"/challenge/[code]"
   const { code } = await params;
   const challenge = await apiGet<Challenge>(`/challenges/${encodeURIComponent(code)}`);
   return {
-    title: "1v1 · Zetamaxx",
+    title: "Versus · Zetamaxx",
     openGraph: {
       ...SITE_CARD,
-      title: challenge ? inviteTitle(challenge.host) : "A 1v1 on Zetamaxx",
-      description: "You'll both get the same math problems. Whoever solves more before time runs out wins.",
+      title: challenge ? inviteTitle(hostOf(challenge)) : "A Versus game on Zetamaxx",
+      description: "Everyone gets the same math problems. Whoever solves the most before time runs out wins.",
     },
   };
 }

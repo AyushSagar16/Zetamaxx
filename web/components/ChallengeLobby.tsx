@@ -9,7 +9,7 @@ import { OPS, OP_LABELS, type GameSettings } from "@/lib/settings";
 import type { Challenge, ChallengePlayer } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-// The two lists of a 1v1's page before the game: who is playing, and what. They are laid out as
+// The two lists of a Versus game's page before the game: who is playing, and what. They are laid out as
 // the settings are on the page that makes one (ChallengeSettings): lines with a rule between
 // them, a name at the left edge and what there is to say about it at the right.
 
@@ -27,32 +27,36 @@ function Section({ title, aside, children }: { title: string; aside?: ReactNode;
 
 const GAME_ROW = "flex h-9 items-center justify-between gap-4";
 
-/** One seat. With nobody in it, a dashed circle stands where the picture will be. */
-function PlayerRow({ player, mine, status }: { player: ChallengePlayer | null; mine: boolean; status: string }) {
+/** One player's line. With nobody on it, a dashed circle stands where the picture will be. */
+function PlayerRow({ player, name, tag, status }: { player: ChallengePlayer | null; name: string; tag?: string; status: string }) {
   return (
     <li className="flex h-15 items-center gap-3">
-      {player ? (
-        <Avatar user={pictured(player, mine)} size={36} />
-      ) : (
-        <span aria-hidden="true" className="h-9 w-9 shrink-0 rounded-full border border-dashed border-muted" />
-      )}
-      <span className={cn("min-w-0 flex-1 truncate font-medium", !player && "text-muted")}>{mine ? "You" : player ? playerName(player) : "Opponent"}</span>
+      {player ? <Avatar user={pictured(player)} size={36} /> : <span aria-hidden="true" className="h-9 w-9 shrink-0 rounded-full border border-dashed border-muted" />}
+      <span className={cn("flex min-w-0 flex-1 items-baseline gap-2 font-medium", !player && "text-muted")}>
+        <span className="truncate">{name}</span>
+        {tag && <span className="shrink-0 text-xs font-normal text-muted">{tag}</span>}
+      </span>
       <span className="shrink-0 text-muted">{status}</span>
     </li>
   );
 }
 
-/** Both players, the challenger first, whoever is looking. */
-export function PlayersList({ challenge: { role, host, guest }, aside }: { challenge: Challenge; aside?: ReactNode }) {
-  const status = (player: ChallengePlayer) => (player.here ? "Ready" : "Not on this page");
+/** Everyone who has joined, the host first, whoever is looking. Then the place that is still to
+ *  be filled: the host's first player, or the reader's own until they join. */
+export function PlayersList({ challenge: { role, me, players, full }, aside }: { challenge: Challenge; aside?: ReactNode }) {
   return (
-    <Section title="Players" aside={aside}>
-      <PlayerRow player={host} mine={role === "host"} status={role === "host" ? "Ready" : status(host)} />
-      {guest ? (
-        <PlayerRow player={guest} mine={role === "guest"} status={role === "guest" ? "Ready" : status(guest)} />
-      ) : (
-        <PlayerRow player={null} mine={role !== "host"} status={role === "host" ? "Waiting…" : "Invited"} />
-      )}
+    <Section title={players.length > 2 ? `Players · ${players.length}` : "Players"} aside={aside}>
+      {players.map((player) => (
+        <PlayerRow
+          key={player.id}
+          player={player}
+          name={player.id === me ? "You" : playerName(player)}
+          tag={player.host && player.id !== me ? "Host" : undefined}
+          status={player.id === me || player.here ? "Ready" : "Not on this page"}
+        />
+      ))}
+      {role === null && !full && <PlayerRow player={null} name="You" status="Invited" />}
+      {role !== null && players.length === 1 && <PlayerRow player={null} name="Players" status="Waiting…" />}
     </Section>
   );
 }

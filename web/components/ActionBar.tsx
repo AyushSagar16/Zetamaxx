@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
-/** The one button of a 1v1's pages before the game ("Create challenge link", "Copy link",
- *  "Accept challenge", "Start the game"): always the same 32px under the page's content, so it
+/** The one button of a Versus game's pages before the game ("Create challenge link", "Copy link",
+ *  "Join game", "Start the game"): always the same 32px under the page's content, so it
  *  is close to where the last one was. On a phone it also stays in sight at the foot of the
  *  window until the page is scrolled to it; the lines behind it fade out, so it is plain that
  *  there are more. */

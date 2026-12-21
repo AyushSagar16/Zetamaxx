@@ -6,7 +6,7 @@ import { Label } from "@/components/ui/label";
 import { DURATIONS, OP_LABELS, cloneSettings, type GameSettings } from "@/lib/settings";
 import { cn } from "@/lib/utils";
 
-/** A 1v1's settings, laid out on the page itself, every line of it running from the column's left
+/** A Versus game's settings, laid out on the page itself, every line of it running from the column's left
  *  edge to its right. The time is picked from a row of numbers the size of the game's own,
  *  and each operation is a line, its name at one end and its ranges at the other. The
  *  settings window (SettingsFields) has the same choices in less room. */

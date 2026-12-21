@@ -23,7 +23,7 @@ type Props = {
   gameId?: string;
 };
 
-// The parts of the results a game ends on (the game screen, a 1v1). A saved game has a page of
+// The parts of the results a game ends on (the game screen, a Versus game). A saved game has a page of
 // its own with every problem on it: components/views/ResultView.tsx.
 
 /** The line above the score that names the mode: "Ranked · 120s", or "Custom" with that

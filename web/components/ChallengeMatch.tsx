@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { HideToggle } from "@/components/HideToggle";
-import { playerName, standing, type Standing } from "@/lib/challenge";
+import { ordinal, playerName, race, standing, type Standing } from "@/lib/challenge";
 import { GameEngine, type SolvedProblem } from "@/lib/engine";
 import { saveHideScore, saveHideTimer, useHideScore, useHideTimer } from "@/lib/prefs";
 import type { GameSettings } from "@/lib/settings";
@@ -46,16 +46,18 @@ type Props = {
   startAt: number;
   /** How far this player had got. More than 0 when the page was reloaded or left during the game. */
   savedScore: number;
-  opponent: ChallengePlayer;
+  /** Everyone else in this game, with their scores as the server last had them. */
+  others: ChallengePlayer[];
   onScore: (score: number) => void;
   /** `problems` are those solved on this page: after a reload, only the ones since. */
   onFinish: (score: number, problems: SolvedProblem[]) => void;
 };
 
-/** A 1v1 while it is played, from the countdown to the last second. The screen is the ordinary
- *  game's (components/Game.tsx) with the opponent's score beside the player's own. It cannot be restarted,
+/** A Versus game while it is played, from the countdown to the last second. The screen is the ordinary
+ *  game's (components/Game.tsx) with, beside the player's own score, their place among the players and
+ *  the one to measure against: the leader, or the runner-up for whoever leads. It cannot be restarted,
  *  and the clock does not stop for a page that is left or reloaded: coming back carries on. */
-export function ChallengeMatch({ seed, settings: latest, startAt, savedScore, opponent, onScore, onFinish }: Props) {
+export function ChallengeMatch({ seed, settings: latest, startAt, savedScore, others, onScore, onFinish }: Props) {
   // Every answer from the server brings an equal copy; the first is kept, so nothing starts over.
   const [settings] = useState(latest);
   const settingsOpen = useSettingsOpen();
@@ -138,24 +140,36 @@ export function ChallengeMatch({ seed, settings: latest, startAt, savedScore, op
   };
 
   const counting = clock.countdown > 0 || !view.display;
+  const { place, of, rival } = race(view.score, others);
   return (
     <main className="relative mx-auto flex w-full max-w-content flex-1 flex-col px-4">
       <div ref={barRef} className="nums flex justify-between gap-4 pt-4 text-sm text-muted">
-        {/* On one line: where there is no room, it is the opponent's name that is cut short. */}
+        {/* On one line: where there is no room, it is the other player's name that is cut short. */}
         <span className="flex min-w-0 gap-2 whitespace-nowrap">
-          <span data-testid="mode">1v1</span>
+          <span data-testid="mode">Versus</span>
           <span aria-hidden="true">·</span>
           <HideToggle name="scores" hidden={hideScore} onToggle={() => toggled(saveHideScore, !hideScore)}>
             <span aria-live="polite" data-testid="score">
               {hideScore ? "Hidden" : `Score ${view.score}`}
             </span>
           </HideToggle>
-          {/* The opponent, beside the player's own score, with the mark as the dot between them. Hiding the score hides theirs as well; the mark stays. */}
-          <span className="flex min-w-0 items-center gap-2" data-testid="opponent">
-            <StandingMark mine={view.score} theirs={opponent.score} />
-            <span className="max-w-40 truncate">{playerName(opponent)}</span>
-            {!hideScore && <span className="min-w-[2ch]">{opponent.score}</span>}
-          </span>
+          {/* The mark stands for the dot after the player's own score. Then their place, once there are more than
+              two to be placed among, and the rival. Hiding the score hides the rival's as well; the mark and the place stay. */}
+          {rival && (
+            <span className="flex min-w-0 items-center gap-2" data-testid="opponent">
+              <StandingMark mine={view.score} theirs={rival.score} />
+              {of > 2 && (
+                <>
+                  <span data-testid="place">
+                    {ordinal(place)} <span className="max-[420px]:hidden">of {of}</span>
+                  </span>
+                  <span aria-hidden="true">·</span>
+                </>
+              )}
+              <span className="max-w-40 truncate">{playerName(rival)}</span>
+              {!hideScore && <span className="min-w-[2ch]">{rival.score}</span>}
+            </span>
+          )}
         </span>
         <HideToggle name="timer" hidden={hideTimer} onToggle={() => toggled(saveHideTimer, !hideTimer)} end>
           <span aria-label={hideTimer ? undefined : "Seconds left"} data-testid="timer">
