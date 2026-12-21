@@ -368,7 +368,7 @@ and the table still say "challenge".
 - **The result is a leaderboard** (`Standings.tsx`; `standings` in `web/lib/challenge.ts`): the
   game's players by score, equal scores sharing a place (1, 1, 3), the viewer's own line tinted.
   It scrolls inside itself past seven lines, so the buttons under it stay in reach. The heading
-  says how the viewer did ("You won", "Tied for 1st", "You came 3rd"; with two players "It's a
+  says how the viewer did ("You won", "Tied for 1st", "3rd place"; with two players "It's a
   draw" or the winner's name): `--ahead` for a win, `--danger` for a loss to one opponent, the
   text colour otherwise and until the result is final.
 - **The next round**: on the result the host has "Play again", which starts it (countdown

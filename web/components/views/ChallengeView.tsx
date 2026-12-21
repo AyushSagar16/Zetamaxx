@@ -298,7 +298,7 @@ function ChallengeResult({ challenge, played, act }: { challenge: Challenge; pla
       colour = "text-danger";
       line = `By ${problems}`;
     } else {
-      title = `You came ${ordinal(mine.place)}`;
+      title = `${ordinal(mine.place)} place`;
       line = `${problems} behind ${playerName(first.player)}`;
     }
   }
