@@ -34,7 +34,7 @@ push to `main`, and a failure blocks the deploy.
     table's order and totals)
   - `content/`: the legal pages' text, as markdown (see "Footer and legal pages").
   - `scripts/brand.mjs`: draws the site's link card and the icons from the mark; `lib/og.tsx` draws
-    a player's, a group invite's, a 1v1's and a saved game's (see "The mark and the link cards").
+    a player's, a group invite's, a Versus game's and a saved game's (see "The mark and the link cards").
 - `shared/fixtures/problems.json`: the generator contract between the two apps (see below).
 - `.github/workflows/deploy.yml`, `docker-compose.yml`, `scripts/{deploy,rollback,backup}.sh`:
   the deploy pipeline. The three scripts run on the server, from `/opt/zetamaxx`.
@@ -68,7 +68,7 @@ generator deliberately: `cd api && uv run python -m app.game.fixture`.
   30 minutes after the game started. Every game a guest finishes in that time is claimed, not
   only the last: the browser keeps the list (`zetamaxx.pendingClaim`, `web/lib/pending.ts`) and
   claims them in the order played, with one toast for the lot.
-- No network calls during play (a 1v1 is the one exception; see "1v1 challenges").
+- No network calls during play (a Versus game is the one exception; see "Versus").
 
 **Ranked and custom games:**
 - A game is ranked exactly when its settings equal `STANDARD` (the server decides, `games.is_ranked`);
@@ -214,7 +214,7 @@ It all lies on the page with rules between the lines: no cards here, and no colu
   username (never the full name) to anyone else. Its link is to this page. So is the one on the
   results a game ends on, once the game is saved; until then, and for a guest, it is to the site.
 - Those results have a "See all problems" link to this page under the slowest five, also only once
-  the game is saved (a guest's game has no page; nor has a 1v1).
+  the game is saved (a guest's game has no page; nor has a Versus game).
 
 **Profile and friends:** a profile is two pages, and on a player's own profile Friends and Groups as well, under one layout (`app/u/[username]/layout.tsx`,
 `components/ProfileLayout.tsx`: the header and the tabs). `/u/{username}` is the overview (tiles and
@@ -310,14 +310,24 @@ holds its invite link, who is shown a preview (below).
   like it (`charts/ChartMembers.tsx`; a hand-made list, like the friends search), and taken off
   with the cross on their chip under the chart. Colour there always means a member.
 
-**1v1 challenges** (`api/app/routers/challenges.py`; `components/views/NewChallengeView.tsx`,
-`ChallengeView.tsx`, `components/ChallengeMatch.tsx`, `Versus.tsx`; `web/lib/challenge.ts`,
-`useChallenge.ts`): two players, the same seed, settings and seconds; whoever solves more wins.
+**Versus** (`api/app/routers/challenges.py`; `components/views/NewChallengeView.tsx`,
+`ChallengeView.tsx`, `components/ChallengeMatch.tsx`, `Standings.tsx`; `web/lib/challenge.ts`,
+`useChallenge.ts`): up to 50 players (`MAX_PLAYERS`), the same seed, settings and seconds; whoever
+solves the most wins. It was the 1v1, which is now its smallest case, so the code, the address
+and the table still say "challenge".
 - **The link is the only way in.** `/challenge` (open to guests too) sets the duration, operations
-  and ranges and makes the link, `/challenge/{code}`; it is reached from "1v1" in the header
-  (and "New challenge" on a result) only. No opponent is chosen and nobody is notified, so friends' and group members' menus do not
-  offer it: the host sends the link themselves. The first
-  to accept, signed in or not, has the seat; then the host starts the game.
+  and ranges and makes the link, `/challenge/{code}`; it is reached from "Versus" in the header
+  (and "New game" on a result) only. Nobody is chosen and nobody is notified, so friends' and group members' menus do not
+  offer it: the host sends the link themselves. Anyone who opens it, signed in or not, can join,
+  at any time; then the host starts the game.
+- **The players are rows** of `challenge_players`, each with a `seat` (1 for the host, then in
+  order of joining). The `host_*` and `guest_*` columns of `challenges` are from when it had two
+  seats; nothing reads them, and they stay because migrations never drop a column. A place is
+  taken in one statement that counts the players, so a full game stays at 50 under a race.
+- **Who is in a game** is decided when it starts: every player whose page is open then (and
+  whoever started it) gets the challenge's `round` on their own row. Anyone else, and anyone who
+  joins while a game is under way, watches its leaderboard and is in the next one they are there
+  for. A player's score counts only while their row's round is the challenge's.
 - `/challenge` does not wait for Clerk: its form is laid out, unseen, from the first paint, so nothing
   moves as it loads. The lobby's placeholder (`ChallengeSkeleton`) is made of the lobby's own lines.
   Both pages hang from the top (`NarrowPage fromTop`) rather than centre, and the lobby's heading and
@@ -325,50 +335,58 @@ holds its invite link, who is shown a preview (below).
 - Neither page puts its settings in a card: they lie on the page (`ChallengeSettings.tsx`), the
   time picked from a row of large numbers and each operation on a line with its ranges, every
   line running from the column's left edge to its right. The lobby has the same
-  column and lines (`ChallengeLobby.tsx`), in every state and for both players: a heading,
-  "Players", "Game" and the one action.
-- The one button ("Create challenge link", "Copy link", "Accept challenge", "Start the game";
+  column and lines (`ChallengeLobby.tsx`), in every state and for every player: a heading,
+  "Players" (everyone who has joined, by seat), "Game" and the one action.
+- The one button ("Create challenge link", "Copy link", "Join game", "Start the game";
   `components/ActionBar.tsx`) is always 32px under the page's content, never padded out to line
   up from page to page: the pages are about as tall as each other, so it stays near the last
   press, and making the link keeps the page's scroll (`scroll: false`) for the same reason. On a
   phone it sticks to the foot of the window until the page is scrolled to it; the footer
-  always comes under it.
+  always comes under it. Once someone has joined, the host's button is "Start the game" and
+  "Copy link" is a link in the Players heading, since more can still join.
 - The lobby, the game and the result are all `/challenge/{code}`, so a reload at any point comes
   back to the same place, and mid-game to the same problem. The clock never stops for it.
-- The host can change the settings until someone accepts, under the same link (`PATCH`, edited on
-  the challenge's own page); after that they are fixed. Accepting sends the settings that were on
+- The host can change the settings until someone joins, under the same link (`PATCH`, edited on
+  the challenge's own page); after that they are fixed. Joining sends the settings that were on
   the page, and is refused (`settings_changed`) if they are no longer the ones.
 - **Nothing is saved**: no `games` row, history, record or streak. A row in `challenges` lasts a
-  day (`expires_at`) and is deleted when a later challenge is made. Because nothing comes of
+  day (`expires_at`) and is deleted, with its players, when a later challenge is made. Because nothing comes of
   them, the scores are the browsers' own counts, unlike every other game's.
-- While the page is open each browser posts to `/sync` once a second: its score goes up, the
-  opponent's comes down. Plain requests on purpose, not a WebSocket, so nothing between the
+- While the page is open each browser posts to `/sync` once a second: its score goes up, everyone
+  else's comes down. Plain requests on purpose, not a WebSocket, so nothing between the
   browser and the API needs setting up for it. The game itself never waits for one.
 - The start is sent as milliseconds from now (`starts_in_ms`), never as a time of day, because
-  the two browsers' clocks need not agree; `startMoment` takes off half the round trip.
+  the browsers' clocks need not agree; `startMoment` takes off half the round trip.
   A call that gets no answer is given up for the next after 4 seconds (1.5 for a last score, which
   has 5 to arrive), so one stuck request never stops the rest. Each tab also keeps its own count
   (`zetamaxx.challengeProgress` in `sessionStorage`) for a reload between two calls.
-- The result is final when both last scores are in, or 5 seconds after the end without one. From
-  then both pages show the server's two scores, never their own count, or after a lost connection
-  both players could be told they won; the player whose answers came too late is told so.
+- The result is final when every last score is in, or 5 seconds after the end without them. From
+  then every page shows the server's scores, never its own count, or after a lost connection
+  two players could each be told they won; the player whose answers came too late is told so.
 - A score is written in one conditional statement, and a higher one still counts after `done` until
   those 5 seconds are over: the same player may have the page open twice.
-- The result's heading is in the same colours: `--ahead` for a win, `--danger` for a loss, the
-  text colour for a draw or until the result is final.
-- **Rematch**: on the result either player asks, and the game starts (countdown included, no host
-  needed) once both have: the same row, link, opponent and settings, a new seed and `round + 1`.
-  Each score carries its round, so a late one cannot count in the next game, and everything the
-  page keeps about a game goes by round too. Someone who asked and then left is asked again.
-  The button turns into a tinted "Requested" with a tick, and keeps one width whatever it says.
-- Neither player needs an account. One without is known by the token they got on making or
-  accepting the challenge (`zetamaxx.challengeTokens` in `localStorage`, the last ten), and is
-  called "Opponent" to the other (never "Guest": both may be one); anyone signed in by their account. A host with an account gets no token.
-  The guest's browser makes its token and keeps it before accepting, so a lost answer does not cost them the seat.
-- The screen is the ordinary game's, with the opponent's name and score beside the player's own and, in
-  place of the dot between them, a mark: a green triangle up (ahead), a yellow dot (within one problem), a red
-  triangle down (behind), in `--ahead`, `--even` and `--danger`. Hiding the score hides both
-  scores and leaves the mark. No restart, and classic mode does not apply.
+- **The result is a leaderboard** (`Standings.tsx`; `standings` in `web/lib/challenge.ts`): the
+  game's players by score, equal scores sharing a place (1, 1, 3), the viewer's own line tinted.
+  It scrolls inside itself past seven lines, so the buttons under it stay in reach. The heading
+  says how the viewer did ("You won", "Tied for 1st", "You came 3rd"; with two players "It's a
+  draw" or the winner's name): `--ahead` for a win, `--danger` for a loss to one opponent, the
+  text colour otherwise and until the result is final.
+- **The next round**: on the result the host has "Play again", which starts it (countdown
+  included) for everyone whose page is open: the same row, link and settings, a new seed and
+  `round + 1`. There is no rematch to ask for or accept. Once the host's page is closed
+  (`can_start`), any player may start it instead. Each score carries its round, so a late one
+  cannot count in the next game, and everything the page keeps about a game goes by round too.
+- No player needs an account. One without is known by the token they got on making or
+  joining the challenge (`zetamaxx.challengeTokens` in `localStorage`, the last ten), and is
+  called by their seat to the others ("Player 4"; never "Guest" or "Opponent": several may be
+  one); anyone signed in by their account. A host with an account gets no token.
+  The browser makes its token and keeps it before joining, so a lost answer does not cost the player their place.
+- The screen is the ordinary game's, with, beside the player's own score and in
+  place of the dot after it, a mark: a green triangle up (ahead), a yellow dot (within one problem), a red
+  triangle down (behind), in `--ahead`, `--even` and `--danger`. It measures against the rival,
+  whose name and score follow: the leader, or the runner-up for whoever leads (`race`). With
+  more than two players the place comes between them ("3rd of 12"; "3rd" on a narrow phone).
+  Hiding the score hides the rival's too and leaves the mark and the place. No restart, and classic mode does not apply.
 - `zetamaxx.challenge` keeps the last challenge's settings for the next one, apart from the
   player's own game settings.
 
@@ -399,7 +417,7 @@ holds its invite link, who is shown a preview (below).
   time. "Most improved" is against the player's own earlier time, so own problems only; "Slowest
   this time" is against the usual, shared problems included, from the same 1.5 times (absent when nothing is). An answer is not timed if the tab was hidden, the settings window
   open, or it took over 10 times the usual. Leaving the page drops the report.
-- No cards on these pages: the start page and the report lie on the page in ruled lines, as a 1v1's
+- No cards on these pages: the start page and the report lie on the page in ruled lines, as a Versus game's
   pages do, and hang from the top. Only the signed-out page is centered.
 - The chosen operations are kept in `localStorage` (`zetamaxx.trainingOff.*`), apart from the
   game's settings. Classic mode does not apply.
@@ -637,7 +655,7 @@ accent, on no tile. The drawing is written out in four places that must agree:
   it, with `app/apple-icon.png` and `app/favicon.ico`; run it again after changing the mark,
   the accent or the card's words, and commit what it writes.
 - **A player's** (`app/u/[username]/opengraph-image.tsx`, for every page of a profile), **a
-  group invite's** (`app/join/[code]/opengraph-image.tsx`), **a 1v1's**
+  group invite's** (`app/join/[code]/opengraph-image.tsx`), **a Versus game's**
   (`app/challenge/[code]/opengraph-image.tsx`) and **a saved game's**
   (`app/results/[gameId]/opengraph-image.tsx`) are drawn on each request by
   `ImageResponse` (`lib/og.tsx`, the layout they share): the site's mark and name over the
@@ -646,7 +664,7 @@ accent, on no tile. The drawing is written out in four places that must agree:
   their picture (the initials when it cannot be fetched in time), username, games played, the
   scores of their last ranked games as a line, and their record, recent average and streak. An
   invite's has the group's letter, name, size, streak and record: no member, and nobody as the
-  sender, since the link does not say who sent it. A 1v1's (`versusCard`) has the host's picture and username
+  sender, since the link does not say who sent it. A Versus game's (`versusCard`) has the host's picture and username
   across from an empty seat marked "You" (a plain figure and "You've been challenged" for a host
   without an account). It and the words beside it leave the settings out: the host can change those
   under the same link, and a chat keeps the card it first fetched. A saved game's has the player's
@@ -688,6 +706,6 @@ over a 14px line: the length, the kind of game, and a "change settings" link.
 - There are no feature flags: friends, groups and custom games are always on. Do not add a
   switch for a feature; build it or leave it out.
 - Ask before adding a feature. Prefer simple, readable code; no state library beyond TanStack Query.
-- Left out on purpose: public matchmaking for 1v1s, a daily challenge, a global
+- Left out on purpose: public matchmaking for Versus games, a daily challenge, a global
   leaderboard, Clerk webhooks, native mobile apps.
 - The schema has `owner` and `admin` group roles, but nothing reads them: group members are equal.

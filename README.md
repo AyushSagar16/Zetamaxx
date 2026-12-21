@@ -21,8 +21,8 @@ create one, send its invite link, and compare records, weekly bests and games pl
 a group streak (a game by anyone, every day) and a chart of how its members' records have grown. Everyone in a group
 can invite and remove people.
 
-"1v1" in the header starts a head-to-head game: choose the settings, send the link, and whoever opens
-it gets the same problems at the same time. Neither player needs an account. Afterwards the two can rematch. 1v1 games are not saved to the match
+"Versus" in the header starts a game for up to 50 players: choose the settings, send the link, and everyone who opens
+it gets the same problems at the same time. Nobody needs an account. It ends in a leaderboard, and the host can start another round. Versus games are not saved to the match
 history.
 
 The terms of service and the privacy policy (`/terms`, `/privacy`) are markdown files in
