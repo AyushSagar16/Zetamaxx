@@ -326,17 +326,14 @@ function ChallengeResult({ challenge, played, act }: { challenge: Challenge; pla
             : final && !challenge.can_start ? <span>Waiting for {host?.user ? playerName(host) : "the host"} to start the next game…</span>
             : <span>Versus games aren&apos;t saved to your match history.</span>
           }
+          // The one button, for whoever may start the next game. No link to a new challenge here: beside
+          // "Play again" it reads as another game with the same players, which it is not.
           actions={
-            <>
-              {challenge.can_start && (
-                <Button variant="primary" busy={again.isPending} onClick={() => again.mutate()} data-testid="play-again">
-                  Play again
-                </Button>
-              )}
-              <Link href="/challenge" className={buttonVariants({ variant: "secondary" })}>
-                New game
-              </Link>
-            </>
+            challenge.can_start && (
+              <Button variant="primary" busy={again.isPending} onClick={() => again.mutate()} data-testid="play-again">
+                Play again
+              </Button>
+            )
           }
         />
       </section>

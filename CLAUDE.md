@@ -317,7 +317,7 @@ solves the most wins. It was the 1v1, which is now its smallest case, so the cod
 and the table still say "challenge".
 - **The link is the only way in.** `/challenge` (open to guests too) sets the duration, operations
   and ranges and makes the link, `/challenge/{code}`; it is reached from "Versus" in the header
-  (and "New game" on a result) only. Nobody is chosen and nobody is notified, so friends' and group members' menus do not
+  only (a result has no link to it: beside "Play again" it read as another game with the same players). Nobody is chosen and nobody is notified, so friends' and group members' menus do not
   offer it: the host sends the link themselves. Anyone who opens it, signed in or not, can join,
   at any time; then the host starts the game.
 - **The players are rows** of `challenge_players`, each with a `seat` (1 for the host, then in
