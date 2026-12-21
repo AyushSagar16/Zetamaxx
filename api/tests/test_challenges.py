@@ -4,7 +4,7 @@ from sqlalchemy import func, select, update
 
 from app.db import SessionLocal
 from app.game.settings import STANDARD
-from app.models import Challenge, Game
+from app.models import Challenge, ChallengePlayer, Game
 from app.routers import challenges
 from tests.conftest import auth
 
@@ -21,12 +21,12 @@ async def create(client, user, settings=SHORT) -> str:
     return r.json()["code"]
 
 
-async def accept(client, code, user=None):
-    return await client.post(f"/api/challenges/{code}/accept", headers=headers(user))
+async def join(client, code, user=None, **body):
+    return await client.post(f"/api/challenges/{code}/join", json=body, headers=headers(user))
 
 
-async def begin(client, code, user):
-    return await client.post(f"/api/challenges/{code}/start", headers=headers(user))
+async def begin(client, code, user=None, **body):
+    return await client.post(f"/api/challenges/{code}/start", json=body, headers=headers(user))
 
 
 async def sync(client, code, user=None, **body) -> dict:
@@ -35,112 +35,147 @@ async def sync(client, code, user=None, **body) -> dict:
     return r.json()
 
 
-async def test_a_guest_plays_the_host_from_link_to_result(client, make_user, clock):
-    ada = await make_user("ada", display_name="Ada L")
+def scores(state) -> list[int]:
+    """Every player's score, by seat."""
+    return [player["score"] for player in state["players"]]
+
+
+def mine(state) -> dict:
+    return next(player for player in state["players"] if player["id"] == state["me"])
+
+
+async def test_three_players_from_link_to_result(client, make_user, clock):
+    ada, alan = await make_user("ada", display_name="Ada L"), await make_user("alan")
     code = await create(client, ada)
 
     # The link shows the challenge to anyone, without the host's full name when signed out.
     seen = (await client.get(f"/api/challenges/{code}")).json()
-    assert (seen["phase"], seen["role"], seen["guest"], seen["settings"]) == ("open", None, None, SHORT)
-    assert seen["host"]["user"]["username"] == "ada" and seen["host"]["user"]["display_name"] is None
+    assert (seen["phase"], seen["role"], seen["me"], seen["settings"]) == ("open", None, None, SHORT)
+    [host] = seen["players"]
+    assert (host["user"]["username"], host["user"]["display_name"], host["host"], host["seat"]) == (
+        "ada",
+        None,
+        True,
+        1,
+    )
+    assert seen["can_start"] is False
 
-    accepted = (await accept(client, code)).json()
-    token = accepted["token"]
-    assert (accepted["phase"], accepted["role"], accepted["guest"]["user"]) == ("ready", "guest", None)
-    assert (await sync(client, code, ada))["guest"]["here"] is True
+    joined = (await join(client, code)).json()
+    token = joined["token"]
+    assert (joined["phase"], joined["role"], mine(joined)["user"], mine(joined)["seat"]) == ("open", "player", None, 2)
+    third = (await join(client, code, alan)).json()
+    assert (mine(third)["seat"], mine(third)["user"]["username"], third["can_start"]) == (3, "alan", False)
+    lobby = await sync(client, code, ada)
+    assert [player["here"] for player in lobby["players"]] == [True, True, True] and lobby["can_start"] is True
 
     started = (await begin(client, code, ada)).json()
     assert started["starts_in_ms"] == 4000 and started["seed"] is not None
+    assert all(player["playing"] for player in started["players"])
     assert (await sync(client, code, token=token))["seed"] == started["seed"]
     assert (await sync(client, code))["seed"] is None  # an onlooker is not told
 
     clock.shift(timedelta(seconds=14))
     await sync(client, code, ada, score=5)
+    await sync(client, code, alan, score=9)
     mid = await sync(client, code, token=token, score=7)
-    assert (mid["host"]["score"], mid["guest"]["score"], mid["phase"]) == (5, 7, "playing")
+    assert (scores(mid), mid["phase"]) == ([5, 7, 9], "playing")
 
     clock.shift(timedelta(seconds=20))
     await sync(client, code, ada, score=11, done=True)
+    assert (await sync(client, code, alan, score=14, done=True))["phase"] == "playing"
     over = await sync(client, code, token=token, score=12, done=True)
-    assert (over["phase"], over["host"]["score"], over["guest"]["score"]) == ("finished", 11, 12)
+    assert (over["phase"], scores(over)) == ("finished", [11, 12, 14])
 
     async with SessionLocal() as session:
         assert (await session.execute(select(func.count()).select_from(Game))).scalar() == 0
 
 
-async def test_making_and_starting_need_the_right_player(client, make_user):
+async def test_starting_needs_the_host_and_someone_to_play(client, make_user):
     ada, alan = await make_user("ada"), await make_user("alan")
     code = await create(client, ada)
     assert (await begin(client, code, ada)).json()["error"]["code"] == "no_opponent"
-    assert (await accept(client, code, ada)).json()["error"]["code"] == "own_challenge"
-    assert (await accept(client, code, alan)).status_code == 200
+    # The host is in already: joining their own game changes nothing.
+    assert len((await join(client, code, ada)).json()["players"]) == 1
+    assert (await join(client, code, alan)).status_code == 200
     assert (await begin(client, code, alan)).status_code == 403
-    assert (await begin(client, code, None)).status_code == 403
+    assert (await begin(client, code)).status_code == 403
 
 
-async def test_only_one_player_can_accept(client, make_user):
+async def test_joining_twice_is_the_same_player(client, make_user):
     ada, alan, emmy = [await make_user(name) for name in ("ada", "alan", "emmy")]
     code = await create(client, ada)
-    first = (await accept(client, code, alan)).json()
-    # Accepting again (another device) is the same seat; anyone else is too late.
-    assert (await accept(client, code, alan)).json()["token"] == first["token"]
-    assert (await accept(client, code, emmy)).json()["error"]["code"] == "challenge_taken"
-    assert (await accept(client, code)).json()["error"]["code"] == "challenge_taken"
+    first = (await join(client, code, alan)).json()
+    # Joining again (another device) is the same place.
+    again = (await join(client, code, alan)).json()
+    assert (again["token"], again["me"], len(again["players"])) == (first["token"], first["me"], 2)
     assert (await sync(client, code, emmy, token="wrong", score=9))["role"] is None
     assert (await sync(client, code, token="ключ"))["role"] is None  # a token need not be ASCII to be wrong
+
+
+async def test_a_game_holds_only_so_many(client, make_user, monkeypatch):
+    monkeypatch.setattr(challenges, "MAX_PLAYERS", 3)
+    code = await create(client, await make_user("ada"))
+    for _ in range(2):
+        assert (await join(client, code)).status_code == 200
+    state = await sync(client, code)
+    assert (state["full"], len(state["players"])) == (True, 3)
+    assert (await join(client, code)).json()["error"]["code"] == "challenge_full"
+    assert len((await sync(client, code))["players"]) == 3
 
 
 async def test_starting_twice_keeps_the_first_start(client, make_user, clock):
     ada = await make_user("ada")
     code = await create(client, ada)
-    await accept(client, code)
+    await join(client, code)
     first = (await begin(client, code, ada)).json()
     clock.shift(timedelta(seconds=1))
     second = (await begin(client, code, ada)).json()
-    assert second["seed"] == first["seed"] and second["starts_in_ms"] == 3000
+    assert (second["seed"], second["starts_in_ms"], second["round"]) == (first["seed"], 3000, 1)
 
 
 async def test_scores_count_only_during_the_game_and_never_fall(client, make_user, clock):
     ada = await make_user("ada")
     code = await create(client, ada)
-    token = (await accept(client, code)).json()["token"]
-    assert (await sync(client, code, ada, score=9))["host"]["score"] == 0  # not started
+    token = (await join(client, code)).json()["token"]
+    assert scores(await sync(client, code, ada, score=9))[0] == 0  # not started
     await begin(client, code, ada)
-    assert (await sync(client, code, ada, score=9))["host"]["score"] == 0  # still counting down
+    assert scores(await sync(client, code, ada, score=9))[0] == 0  # still counting down
     clock.shift(timedelta(seconds=5))
-    assert (await sync(client, code, ada, score=3))["host"]["score"] == 3
-    assert (await sync(client, code, ada, score=0))["host"]["score"] == 3  # reloaded
+    assert scores(await sync(client, code, ada, score=3))[0] == 3
+    assert scores(await sync(client, code, ada, score=0))[0] == 3  # reloaded
     clock.shift(timedelta(seconds=29))
     await sync(client, code, ada, score=4, done=True)
     # Still within the last seconds: another tab of theirs may have been done first, with less.
-    assert (await sync(client, code, ada, score=5, done=True))["host"]["score"] == 5
+    assert scores(await sync(client, code, ada, score=5, done=True))[0] == 5
     # The other player never came back: the result stands after a few seconds.
     assert (await sync(client, code, ada))["phase"] == "playing"
     clock.shift(timedelta(seconds=6))
     final = await sync(client, code, token=token, score=40, done=True)
-    assert (final["phase"], final["guest"]["score"]) == ("finished", 0)
-    assert (await sync(client, code, ada, score=50))["host"]["score"] == 5
+    assert (final["phase"], scores(final)) == ("finished", [5, 0])
+    assert scores(await sync(client, code, ada, score=50))[0] == 5
 
 
 async def test_a_player_who_stops_calling_is_away(client, make_user, clock):
     ada = await make_user("ada")
     code = await create(client, ada)
-    await accept(client, code)
-    assert (await sync(client, code, ada))["guest"]["here"] is True
+    await join(client, code)
+    assert (await sync(client, code, ada))["players"][1]["here"] is True
     clock.shift(timedelta(seconds=11))
     state = await sync(client, code, ada)
-    assert (state["guest"]["here"], state["host"]["here"]) == (False, True)
+    assert [player["here"] for player in state["players"]] == [True, False]
 
 
 async def test_challenges_expire_and_are_removed(client, make_user, clock):
     ada = await make_user("ada")
     code = await create(client, ada)
+    await join(client, code)
     clock.shift(timedelta(hours=25))
     assert (await client.get(f"/api/challenges/{code}")).status_code == 404
-    assert (await accept(client, code)).status_code == 404
+    assert (await join(client, code)).status_code == 404
     await create(client, ada)
     async with SessionLocal() as session:
         assert (await session.execute(select(func.count()).select_from(Challenge))).scalar() == 1
+        assert (await session.execute(select(func.count()).select_from(ChallengePlayer))).scalar() == 1
 
 
 async def test_settings_are_checked(client, make_user):
@@ -155,50 +190,77 @@ async def play_round(client, clock, code, host, token, round=1):
     return await sync(client, code, token=token, score=6, done=True, round=round)
 
 
-async def ask(client, code, user=None, token=None):
-    return await client.post(f"/api/challenges/{code}/rematch", json={"token": token}, headers=headers(user))
-
-
-async def test_a_rematch_starts_once_both_ask(client, make_user, clock):
+async def test_the_host_starts_the_next_round(client, make_user, clock):
     ada = await make_user("ada")
     code = await create(client, ada)
-    token = (await accept(client, code)).json()["token"]
+    token = (await join(client, code)).json()["token"]
     first = (await begin(client, code, ada)).json()
-    assert (await ask(client, code, ada)).json()["host"]["rematch"] is False  # not over yet
-    assert (await play_round(client, clock, code, ada, token))["phase"] == "finished"
+    assert first["can_start"] is False  # not over yet
+    over = await play_round(client, clock, code, ada, token)
+    assert (over["phase"], over["can_start"]) == ("finished", False)  # the host is here: it is theirs to start
+    assert (await begin(client, code, token=token)).status_code == 403
+    assert (await begin(client, code)).status_code == 403  # an onlooker
 
-    assert (await ask(client, code)).status_code == 403  # an onlooker
-    assert (await ask(client, code, token=token)).json()["phase"] == "finished"
-    assert (await sync(client, code, ada))["guest"]["rematch"] is True
-
-    again = (await ask(client, code, ada)).json()
+    again = (await begin(client, code, ada)).json()
     assert (again["phase"], again["round"], again["starts_in_ms"]) == ("playing", 2, 4000)
     assert again["settings"] == SHORT and again["seed"] != first["seed"]
-    assert (again["host"]["score"], again["guest"]["score"], again["guest"]["rematch"]) == (0, 0, False)
+    assert scores(again) == [0, 0] and all(player["playing"] for player in again["players"])
 
     # A call left over from the first game does not count in the second.
     clock.shift(timedelta(seconds=5))
     late = await sync(client, code, ada, score=5, done=True, round=1)
-    assert (late["host"]["score"], late["phase"]) == (0, "playing")
+    assert (scores(late), late["phase"]) == ([0, 0], "playing")
     assert (await play_round(client, clock, code, ada, token, round=2))["phase"] == "finished"
 
 
-async def test_a_rematch_does_not_start_without_someone_who_left(client, make_user, clock):
-    ada = await make_user("ada")
+async def test_someone_who_left_sits_the_next_round_out(client, make_user, clock):
+    ada, alan = await make_user("ada"), await make_user("alan")
     code = await create(client, ada)
-    token = (await accept(client, code)).json()["token"]
+    token = (await join(client, code)).json()["token"]
+    await join(client, code, alan)
     await begin(client, code, ada)
     await play_round(client, clock, code, ada, token)
-    await ask(client, code, token=token)
-    clock.shift(timedelta(seconds=11))
-    waiting = (await ask(client, code, ada)).json()
-    assert (waiting["phase"], waiting["host"]["rematch"], waiting["guest"]["rematch"]) == ("finished", True, False)
-    # Back on the page, they can ask again; by then the host has been calling all along.
+    clock.shift(timedelta(seconds=11))  # alan never came back
     await sync(client, code, ada)
-    assert (await ask(client, code, token=token)).json()["round"] == 2
+    await sync(client, code, token=token)
+    again = (await begin(client, code, ada)).json()
+    assert [player["playing"] for player in again["players"]] == [True, True, False]
+    # Back during the game, they watch it: nothing they send counts, and it does not wait for them.
+    clock.shift(timedelta(seconds=5))
+    back = await sync(client, code, alan, score=9, round=2)
+    assert (scores(back), back["seed"] is not None) == ([0, 0, 0], True)
+    assert (await play_round(client, clock, code, ada, token, round=2))["phase"] == "finished"
+    # And they are in the one after.
+    await sync(client, code, alan)
+    assert all(player["playing"] for player in (await begin(client, code, ada)).json()["players"])
 
 
-async def test_settings_can_change_until_someone_accepts(client, make_user):
+async def test_joining_during_a_game_waits_for_the_next(client, make_user, clock):
+    ada, alan = await make_user("ada"), await make_user("alan")
+    code = await create(client, ada)
+    token = (await join(client, code)).json()["token"]
+    await begin(client, code, ada)
+    clock.shift(timedelta(seconds=10))
+    late = (await join(client, code, alan)).json()
+    assert (late["phase"], mine(late)["playing"], late["role"]) == ("playing", False, "player")
+    assert scores(await sync(client, code, alan, score=8))[2] == 0
+    assert (await play_round(client, clock, code, ada, token))["phase"] == "finished"
+    await sync(client, code, alan)
+    assert all(player["playing"] for player in (await begin(client, code, ada)).json()["players"])
+
+
+async def test_anyone_can_start_once_the_host_has_left(client, make_user, clock):
+    ada, alan = await make_user("ada"), await make_user("alan")
+    code = await create(client, ada)
+    await join(client, code, alan)
+    assert (await begin(client, code, alan)).status_code == 403
+    clock.shift(timedelta(seconds=11))
+    assert (await sync(client, code, alan))["can_start"] is True
+    started = (await begin(client, code, alan)).json()
+    assert (started["phase"], [player["playing"] for player in started["players"]]) == ("playing", [False, True])
+
+
+async def test_settings_can_change_until_someone_joins(client, make_user):
     ada, alan = await make_user("ada"), await make_user("alan")
     code = await create(client, ada)
 
@@ -211,12 +273,10 @@ async def test_settings_can_change_until_someone_accepts(client, make_user):
     assert (changed["code"], changed["settings"], changed["phase"]) == (code, STANDARD, "open")
 
     # Someone still looking at the old settings is shown the new ones before they are in.
-    url = f"/api/challenges/{code}/accept"
-    stale = await client.post(url, json={"settings": SHORT}, headers=auth(alan))
-    assert stale.json()["error"]["code"] == "settings_changed"
-    assert (await client.post(url, json={"settings": STANDARD}, headers=auth(alan))).status_code == 200
+    assert (await join(client, code, alan, settings=SHORT)).json()["error"]["code"] == "settings_changed"
+    assert (await join(client, code, alan, settings=STANDARD)).status_code == 200
 
-    assert (await change(SHORT, ada)).json()["error"]["code"] == "already_accepted"
+    assert (await change(SHORT, ada)).json()["error"]["code"] == "already_joined"
     assert (await sync(client, code, ada))["settings"] == STANDARD
 
 
@@ -224,29 +284,27 @@ async def test_a_host_needs_no_account(client, make_user, clock):
     ada = await make_user("ada")
     made = (await client.post("/api/challenges", json={"settings": SHORT})).json()
     code, host = made["code"], made["token"]
-    assert (made["role"], made["host"]["user"]) == ("host", None) and host
+    assert (made["role"], mine(made)["user"]) == ("host", None) and host
     url = f"/api/challenges/{code}"
 
     # The token is what makes them the host; nobody else is, and it is not told to anyone.
     assert (await client.patch(url, json={"settings": STANDARD})).status_code == 403
     assert (await client.patch(url, json={"settings": STANDARD, "token": host})).json()["settings"] == STANDARD
     assert (await client.patch(url, json={"settings": SHORT, "token": host})).status_code == 200
-    own = await client.post(f"{url}/accept", json={"token": host})
-    assert own.json()["error"]["code"] == "own_challenge"
+    assert (await join(client, code, token=host)).json()["role"] == "host"
     assert host not in (await client.get(url)).text
 
-    accepted = (await accept(client, code, ada)).json()
-    assert accepted["role"] == "guest" and accepted["token"] != host
-    for wrong in ({}, {"token": accepted["token"]}):
+    joined = (await join(client, code, ada)).json()
+    assert joined["role"] == "player" and joined["token"] != host
+    for wrong in ({}, {"token": joined["token"]}):
         assert (await client.post(f"{url}/start", json=wrong)).status_code == 403
-    assert (await client.post(f"{url}/start", json={"token": host})).json()["phase"] == "playing"
+    assert (await begin(client, code, token=host)).json()["phase"] == "playing"
 
     clock.shift(timedelta(seconds=35))
     await sync(client, code, token=host, score=5, done=True)
     over = await sync(client, code, ada, score=6, done=True)
-    assert (over["phase"], over["host"]["score"], over["guest"]["score"]) == ("finished", 5, 6)
-    await ask(client, code, token=host)
-    assert (await ask(client, code, ada)).json()["round"] == 2
+    assert (over["phase"], scores(over)) == ("finished", [5, 6])
+    assert (await begin(client, code, token=host)).json()["round"] == 2
 
 
 async def test_a_host_with_an_account_gets_no_token(client, make_user):
@@ -255,35 +313,37 @@ async def test_a_host_with_an_account_gets_no_token(client, make_user):
     assert r.json()["token"] is None
 
 
-async def test_accepting_again_with_the_same_token_is_the_same_player(client, make_user, clock):
+async def test_joining_again_with_the_same_token_is_the_same_player(client, make_user, clock):
     ada = await make_user("ada")
     code = await create(client, ada)
-    url, token = f"/api/challenges/{code}/accept", "t" * 43
+    token = "t" * 43
     clock.shift(timedelta(hours=23, minutes=59))
     for _ in range(2):  # the first answer may have been lost on the way
-        r = await client.post(url, json={"token": token})
-        assert (r.status_code, r.json()["token"]) == (200, token)
-    assert (await client.post(url, json={"token": "u" * 43})).json()["error"]["code"] == "challenge_taken"
-    clock.shift(timedelta(minutes=5))  # accepting late leaves time to start
+        r = await join(client, code, token=token)
+        assert (r.status_code, r.json()["token"], len(r.json()["players"])) == (200, token, 2)
+    assert (await join(client, code, token="u" * 43)).json()["token"] == "u" * 43
+    clock.shift(timedelta(minutes=5))  # joining late leaves time to start
     assert (await begin(client, code, ada)).status_code == 200
 
 
 async def test_a_short_token_is_replaced(client, make_user):
     code = await create(client, await make_user("ada"))
-    r = await client.post(f"/api/challenges/{code}/accept", json={"token": "guess"})
-    assert len(r.json()["token"]) == 43
+    assert len((await join(client, code, token="guess")).json()["token"]) == 43
 
 
 async def test_a_players_token_is_not_for_another_account(client, make_user):
     ada, alan, emmy = [await make_user(name) for name in ("ada", "alan", "emmy")]
     code = await create(client, ada)
-    token = (await accept(client, code, alan)).json()["token"]
+    token = (await join(client, code, alan)).json()["token"]
     assert (await sync(client, code, emmy, token=token))["role"] is None
-    assert (await sync(client, code, token=token))["role"] == "guest"  # alan, whose session has lapsed
+    assert (await sync(client, code, token=token))["role"] == "player"  # alan, whose session has lapsed
+    # Another account on alan's browser joins as itself, under a token of its own.
+    other = (await join(client, code, emmy, token=token)).json()
+    assert (mine(other)["user"]["username"], other["token"] != token, len(other["players"])) == ("emmy", True, 3)
 
 
-async def test_settings_changed_while_accepting(client, make_user, monkeypatch):
-    """The change comes after the settings were compared and before the seat is taken."""
+async def test_settings_changed_while_joining(client, make_user, monkeypatch):
+    """The change comes after the settings were compared and before the place is taken."""
     code = await create(client, await make_user("ada"))
     real, loads = challenges._load, 0
 
@@ -302,7 +362,7 @@ async def test_settings_changed_while_accepting(client, make_user, monkeypatch):
         return challenge
 
     monkeypatch.setattr(challenges, "_load", load)
-    r = await client.post(f"/api/challenges/{code}/accept", json={"settings": SHORT})
-    assert r.json()["error"]["code"] == "settings_changed"
+    assert (await join(client, code, settings=SHORT)).json()["error"]["code"] == "settings_changed"
     monkeypatch.undo()
-    assert (await sync(client, code))["phase"] == "open"
+    state = await sync(client, code)
+    assert (state["phase"], len(state["players"])) == ("open", 1)

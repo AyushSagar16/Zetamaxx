@@ -1,9 +1,9 @@
-"""1v1 challenges.
+"""Versus: one game for up to 50 players.
 
-One player makes a challenge and sends its link; whoever opens it first can accept; neither needs
-an account. The maker then starts it, and both play the same problems over the same seconds. While the
-page is open each browser calls `sync` about once a second, which carries its own score up and
-the other player's down.
+One player makes a challenge and sends its link; anyone who opens it can join, and nobody needs
+an account. The maker then starts it, and everyone plays the same problems over the same seconds.
+While the page is open each browser calls `sync` about once a second, which carries its own score
+up and everyone else's down. Afterwards the host can start another round under the same link.
 
 Nothing here is saved to a match history and no record comes of it, so unlike `games` the
 scores are the ones the browsers report.
@@ -16,14 +16,15 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, exists, func, insert, literal, or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import optional_user
 from app.db import get_session
 from app.errors import APIError, forbidden, not_found
 from app.game.settings import GameSettings
-from app.models import Challenge, User, utcnow
+from app.models import Challenge, ChallengePlayer, User, UTCDateTime, new_id, utcnow
 from app.routers.groups import new_invite_code
 from app.schemas.user import UserBrief
 from app.services.validation import MAX_PROBLEMS
@@ -31,8 +32,9 @@ from app.services.visibility import sees_names
 
 router = APIRouter(prefix="/api/challenges", tags=["challenges"])
 
-LIFETIME = timedelta(hours=24)  # from when it is made, and again from when it is accepted and started
-COUNTDOWN = timedelta(seconds=4)  # 3, 2, 1, and a second for the other browser to hear of it
+MAX_PLAYERS = 50
+LIFETIME = timedelta(hours=24)  # from when it is made, and again from each time someone joins or it starts
+COUNTDOWN = timedelta(seconds=4)  # 3, 2, 1, and a second for the other browsers to hear of it
 # How long after the end a last score may still arrive. Then the result stands, whoever is missing.
 FINAL_GRACE = timedelta(seconds=5)
 # A player not heard from for this long is taken to have left the page.
@@ -42,7 +44,7 @@ SEEN_EVERY = timedelta(seconds=3)  # how often that is written down
 TOKEN = re.compile(r"[\w-]{43}", re.ASCII)  # 32 random bytes, as `token_urlsafe` writes them
 SETTINGS_CHANGED = APIError(409, "settings_changed", "The settings have just changed. Take a look and accept again")
 
-Role = Literal["host", "guest"]
+Role = Literal["host", "player"]
 
 
 class ChallengeIn(BaseModel):
@@ -50,7 +52,7 @@ class ChallengeIn(BaseModel):
 
 
 class TokenIn(BaseModel):
-    """Who is asking, when they have no account: the token they got on making or accepting it."""
+    """Who is asking, when they have no account: the token they got on making or joining it."""
 
     token: str | None = Field(None, max_length=64)
 
@@ -59,57 +61,64 @@ class ChangeIn(ChallengeIn, TokenIn):
     pass
 
 
-class AcceptIn(TokenIn):
+class JoinIn(TokenIn):
     """`token` is one the browser made up and kept before asking, so that a player whose answer was
-    lost on the way can ask again and still be the one who accepted."""
+    lost on the way can ask again and still be the same player."""
 
     settings: GameSettings | None = None  # what the player was shown
 
 
 class SyncIn(TokenIn):
-    round: int = Field(1, ge=1, le=1_000_000)  # the game the score is from: a late call must not count in the rematch
+    round: int = Field(1, ge=1, le=1_000_000)  # the game the score is from: a late call must not count in the next
     score: int = Field(0, ge=0, le=MAX_PROBLEMS)
     done: bool = False  # the sender's clock has run out: this is their last score
 
 
 class PlayerOut(BaseModel):
+    id: str
+    seat: int  # 1 for the host, then in order of joining
     user: UserBrief | None  # null for someone playing without an account
+    host: bool
+    playing: bool  # in the game under way, or the one just over; false for one who joined or came back after its start
     score: int
     here: bool  # whether their page is open now
-    rematch: bool  # whether they have asked to play again
 
 
 class ChallengeOut(BaseModel):
     code: str
     settings: dict
-    # open: nobody has accepted; ready: waiting for the host to start; playing: from the start of
-    # the countdown until both last scores are in; finished: the scores are final.
-    phase: Literal["open", "ready", "playing", "finished"]
-    round: int  # 1, and one more with each rematch
-    role: Role | None  # which player is asking; null for anyone else
-    host: PlayerOut
-    guest: PlayerOut | None
+    # open: not started yet; playing: from the start of the countdown until every last score is
+    # in; finished: the scores are final (until the next round starts).
+    phase: Literal["open", "playing", "finished"]
+    round: int  # 1, and one more with each game after the first
+    role: Role | None  # null for anyone who has not joined
+    me: str | None  # the `id` of the player asking
+    players: list[PlayerOut]  # by seat
+    can_start: bool  # whether the one asking may start the next game now
+    full: bool
     seed: int | None  # the players only, once started
     starts_in_ms: int | None  # relative, so the browsers' clocks need not agree; negative once running
 
 
-class CreateOut(ChallengeOut):
+class TokenOut(ChallengeOut):
     token: str | None  # null for a host with an account, who is known by that
-
-
-class AcceptOut(ChallengeOut):
-    token: str
 
 
 def _ends_at(challenge: Challenge) -> datetime:
     return challenge.starts_at + timedelta(seconds=challenge.settings["duration"])
 
 
+def _in_round(challenge: Challenge) -> list[ChallengePlayer]:
+    if challenge.starts_at is None:
+        return []
+    return [player for player in challenge.players if player.round == challenge.round]
+
+
 def _phase(challenge: Challenge, now: datetime) -> str:
     if challenge.starts_at is None:
-        return "ready" if challenge.guest_token else "open"
-    both_done = challenge.host_done and challenge.guest_done
-    return "finished" if both_done or now > _ends_at(challenge) + FINAL_GRACE else "playing"
+        return "open"
+    all_done = all(player.done for player in _in_round(challenge))
+    return "finished" if all_done or now > _ends_at(challenge) + FINAL_GRACE else "playing"
 
 
 def _counting(challenge: Challenge, now: datetime) -> bool:
@@ -122,51 +131,64 @@ def _matches(token: str | None, expected: str | None) -> bool:
     return bool(token and expected) and secrets.compare_digest(token.encode(), expected.encode())
 
 
-def _role(challenge: Challenge, user: User | None, token: str | None) -> Role | None:
-    if user is not None and user.id == challenge.host_user_id:
-        return "host"
-    if user is not None and user.id == challenge.guest_user_id:
-        return "guest"
-    if _matches(token, challenge.host_token):
-        return "host"
-    # An account's seat is not for another account on the same browser, which still has its token.
-    if _matches(token, challenge.guest_token) and (user is None or challenge.guest_user_id is None):
-        return "guest"
+def _player(challenge: Challenge, user: User | None, token: str | None) -> ChallengePlayer | None:
+    """Which of the players is asking, if any: by their account first, then by their token."""
+    if user is not None:
+        for player in challenge.players:
+            if player.user_id == user.id:
+                return player
+    for player in challenge.players:
+        # An account's place is not for another account on the same browser, which still has its token.
+        if _matches(token, player.token) and (user is None or player.user_id is None):
+            return player
     return None
 
 
-def _here(challenge: Challenge, side: Role, now: datetime) -> bool:
-    seen_at = getattr(challenge, f"{side}_seen_at")
-    return seen_at is not None and now - seen_at < AWAY_AFTER
+def _here(player: ChallengePlayer, now: datetime) -> bool:
+    return player.seen_at is not None and now - player.seen_at < AWAY_AFTER
 
 
-def _out(challenge: Challenge, role: Role | None, viewer: User | None) -> dict:
+def _may_start(challenge: Challenge, me: ChallengePlayer | None, now: datetime) -> bool:
+    """The host starts every game. Once their page is closed, any player may."""
+    if me is None:
+        return False
+    return me.is_host or not any(_here(player, now) for player in challenge.players if player.is_host)
+
+
+def _out(challenge: Challenge, me: ChallengePlayer | None, viewer: User | None) -> dict:
     now = utcnow()
-
-    def player(user: User | None, side: Role) -> PlayerOut:
-        return PlayerOut(
-            user=UserBrief.of(user, sees_names(viewer)) if user else None,
-            score=getattr(challenge, f"{side}_score"),
-            here=_here(challenge, side, now),
-            rematch=getattr(challenge, f"{side}_rematch"),
-        )
-
+    phase = _phase(challenge, now)
+    players = challenge.players
+    playing = {player.id for player in _in_round(challenge)}
     starts_at = challenge.starts_at
     return {
         "code": challenge.code,
         "settings": challenge.settings,
-        "phase": _phase(challenge, now),
+        "phase": phase,
         "round": challenge.round,
-        "role": role,
-        "host": player(challenge.host, "host"),
-        "guest": player(challenge.guest, "guest") if challenge.guest_token else None,
-        "seed": challenge.seed if role else None,
+        "role": None if me is None else "host" if me.is_host else "player",
+        "me": me.id if me else None,
+        "players": [
+            PlayerOut(
+                id=player.id,
+                seat=player.seat,
+                user=UserBrief.of(player.user, sees_names(viewer)) if player.user else None,
+                host=player.is_host,
+                playing=player.id in playing,
+                score=player.score if player.id in playing else 0,
+                here=_here(player, now),
+            )
+            for player in players
+        ],
+        "can_start": phase != "playing" and len(players) > 1 and _may_start(challenge, me, now),
+        "full": len(players) >= MAX_PLAYERS,
+        "seed": challenge.seed if me else None,
         "starts_in_ms": round((starts_at - now).total_seconds() * 1000) if starts_at else None,
     }
 
 
 async def _load(session: AsyncSession, code: str) -> Challenge:
-    """The challenge as the database has it now (read again if this request already had it)."""
+    """The challenge and its players as the database has them now (read again if this request already had them)."""
     query = select(Challenge).where(Challenge.code == code).execution_options(populate_existing=True)
     challenge = (await session.execute(query)).scalar_one_or_none()
     if challenge is None or challenge.expires_at < utcnow():
@@ -174,25 +196,26 @@ async def _load(session: AsyncSession, code: str) -> Challenge:
     return challenge
 
 
-@router.post("", response_model=CreateOut)
+@router.post("", response_model=TokenOut)
 async def create_challenge(
     body: ChallengeIn, user: User | None = Depends(optional_user), session: AsyncSession = Depends(get_session)
 ):
     now = utcnow()
+    expired = select(Challenge.id).where(Challenge.expires_at < now)
+    await session.execute(delete(ChallengePlayer).where(ChallengePlayer.challenge_id.in_(expired)))
     await session.execute(delete(Challenge).where(Challenge.expires_at < now))
     code = new_invite_code()
     token = None if user else secrets.token_urlsafe(32)
-    session.add(
-        Challenge(
-            code=code,
-            settings=body.settings.as_dict(),
-            host_user_id=user.id if user else None,
-            host_token=token,
-            expires_at=now + LIFETIME,
-        )
+    challenge = Challenge(code=code, settings=body.settings.as_dict(), expires_at=now + LIFETIME)
+    session.add(challenge)
+    await session.flush()
+    host = ChallengePlayer(
+        challenge_id=challenge.id, seat=1, is_host=True, token=token, user_id=user.id if user else None, seen_at=now
     )
+    session.add(host)
     await session.commit()
-    return {**_out(await _load(session, code), "host", user), "token": token}
+    challenge = await _load(session, code)
+    return {**_out(challenge, _player(challenge, user, token), user), "token": token}
 
 
 @router.get("/{code}", response_model=ChallengeOut)
@@ -201,7 +224,7 @@ async def get_challenge(
 ):
     """What the link leads to, for whoever has it."""
     challenge = await _load(session, code)
-    return _out(challenge, _role(challenge, user, None), user)
+    return _out(challenge, _player(challenge, user, None), user)
 
 
 @router.patch("/{code}", response_model=ChallengeOut)
@@ -211,58 +234,82 @@ async def change_settings(
     user: User | None = Depends(optional_user),
     session: AsyncSession = Depends(get_session),
 ):
-    """New settings under the same link, for as long as nobody has accepted the old ones."""
+    """New settings under the same link, for as long as nobody has joined under the old ones."""
     challenge = await _load(session, code)
-    if _role(challenge, user, body.token) != "host":
+    me = _player(challenge, user, body.token)
+    if me is None or not me.is_host:
         raise forbidden("Only the player who made this challenge can change it")
+    joined = exists().where(ChallengePlayer.challenge_id == challenge.id, ChallengePlayer.is_host.is_(False))
     changed = await session.execute(
-        update(Challenge)
-        .where(Challenge.id == challenge.id, Challenge.guest_token.is_(None))
-        .values(settings=body.settings.as_dict())
+        update(Challenge).where(Challenge.id == challenge.id, ~joined).values(settings=body.settings.as_dict())
     )
     await session.commit()
     if changed.rowcount == 0:
-        raise APIError(409, "already_accepted", "Your opponent has already accepted, so the settings are fixed")
-    return _out(await _load(session, code), "host", user)
+        raise APIError(409, "already_joined", "Someone has already joined, so the settings are fixed")
+    return _out(await _load(session, code), me, user)
 
 
-@router.post("/{code}/accept", response_model=AcceptOut)
-async def accept_challenge(
+@router.post("/{code}/join", response_model=TokenOut)
+async def join_challenge(
     code: str,
-    body: AcceptIn | None = None,
+    body: JoinIn | None = None,
     user: User | None = Depends(optional_user),
     session: AsyncSession = Depends(get_session),
 ):
+    """Takes a place in the game, at any time: someone who joins while a game is under way plays the next."""
     challenge = await _load(session, code)
-    role = _role(challenge, user, body.token if body else None)
-    if role == "host":
-        raise APIError(409, "own_challenge", "This is your own challenge. Send the link to someone else")
-    if role is None:
-        # The host can change the settings until someone accepts. Nobody is held to ones they did not see.
-        if body and body.settings and challenge.guest_token is None and body.settings.as_dict() != challenge.settings:
+    token = body.token if body else None
+    shown = body.settings.as_dict() if body and body.settings else None
+    me = _player(challenge, user, token)
+    if me is None:
+        # The host can change the settings until someone joins. Nobody is held to ones they did not see.
+        if shown is not None and shown != challenge.settings:
             raise SETTINGS_CHANGED
         now = utcnow()
-        offered = body.token if body and body.token and TOKEN.fullmatch(body.token) else None
-        # Only a free seat is taken, so of two people accepting at once one gets it.
-        taken = await session.execute(
-            update(Challenge)
-            .where(Challenge.id == challenge.id, Challenge.guest_token.is_(None))
-            .values(
-                guest_token=offered or secrets.token_urlsafe(32),
-                guest_user_id=user.id if user else None,
-                guest_seen_at=now,
-                expires_at=now + LIFETIME,
+        # The browser's own token, unless another account that used this browser already plays under it.
+        used = any(_matches(token, player.token) for player in challenge.players)
+        token = token if token and TOKEN.fullmatch(token) and not used else secrets.token_urlsafe(32)
+        mine = ChallengePlayer.challenge_id == challenge.id
+        # One statement, so that of several people joining at once only as many get in as there is room for.
+        count = select(func.count()).where(mine).scalar_subquery()
+        seat = select(func.coalesce(func.max(ChallengePlayer.seat), 0) + 1).where(mine).scalar_subquery()
+        row = {
+            "id": literal(new_id()),
+            "challenge_id": literal(challenge.id),
+            "seat": seat,
+            "is_host": literal(False),
+            "token": literal(token),
+            "user_id": literal(user.id if user else None, ChallengePlayer.user_id.type),
+            "round": literal(0),
+            "score": literal(0),
+            "done": literal(False),
+            "seen_at": literal(now, UTCDateTime),
+            "joined_at": literal(now, UTCDateTime),
+        }
+        try:
+            taken = await session.execute(
+                insert(ChallengePlayer).from_select(list(row), select(*row.values()).where(count < MAX_PLAYERS))
             )
-        )
-        if taken.rowcount == 0:
-            raise APIError(409, "challenge_taken", "Someone else has already accepted this challenge")
+        except IntegrityError:
+            # The same player, joining twice at once (two tabs, or a press repeated): the first is theirs.
+            await session.rollback()
+            taken = None
+        if taken is not None and taken.rowcount == 0:
+            raise APIError(409, "challenge_full", f"This game is full: it already has {MAX_PLAYERS} players")
+        if taken is not None:
+            await session.execute(
+                update(Challenge).where(Challenge.id == challenge.id).values(expires_at=now + LIFETIME)
+            )
         # The settings can no longer change, but may have since they were compared above.
         challenge = await _load(session, code)
-        if body and body.settings and body.settings.as_dict() != challenge.settings:
+        if taken is not None and shown is not None and shown != challenge.settings:
             await session.rollback()
             raise SETTINGS_CHANGED
         await session.commit()
-    return {**_out(challenge, "guest", user), "token": challenge.guest_token}
+        me = _player(challenge, user, token)
+        if me is None:
+            raise APIError(409, "join_failed", "Couldn't join this game. Try again")
+    return {**_out(challenge, me, user), "token": me.token}
 
 
 @router.post("/{code}/start", response_model=ChallengeOut)
@@ -272,64 +319,40 @@ async def start_challenge(
     user: User | None = Depends(optional_user),
     session: AsyncSession = Depends(get_session),
 ):
+    """Starts the first game, or after one the next: new problems, and one more to `round`. Everyone
+    whose page is open is in it; anyone else sits it out, and is in the next one they are there for."""
     challenge = await _load(session, code)
-    if _role(challenge, user, body.token if body else None) != "host":
+    me = _player(challenge, user, body.token if body else None)
+    now = utcnow()
+    if not _may_start(challenge, me, now):
         raise forbidden("Only the player who made this challenge can start it")
-    if challenge.guest_token is None:
-        raise APIError(409, "no_opponent", "Nobody has accepted this challenge yet")
-    now = utcnow()
-    # Started once: a second press answers with the game already under way.
-    await session.execute(
+    if _phase(challenge, now) == "playing":
+        return _out(challenge, me, user)  # a second press: the game is already under way
+    if len(challenge.players) < 2:
+        raise APIError(409, "no_opponent", "Nobody has joined this game yet")
+    first = challenge.starts_at is None
+    next_round = challenge.round if first else challenge.round + 1
+    # Started once: of two presses at the same moment, one starts it.
+    started = await session.execute(
         update(Challenge)
-        .where(Challenge.id == challenge.id, Challenge.starts_at.is_(None))
-        .values(seed=secrets.randbits(32), starts_at=now + COUNTDOWN, expires_at=now + LIFETIME)
-    )
-    await session.commit()
-    return _out(await _load(session, code), "host", user)
-
-
-@router.post("/{code}/rematch", response_model=ChallengeOut)
-async def rematch(
-    code: str,
-    body: TokenIn,
-    user: User | None = Depends(optional_user),
-    session: AsyncSession = Depends(get_session),
-):
-    """Asks for another game with the same opponent and settings. It starts, with new problems,
-    as soon as both have asked."""
-    challenge = await _load(session, code)
-    role = _role(challenge, user, body.token)
-    if role is None:
-        raise forbidden("Only the two players can ask for a rematch")
-    now = utcnow()
-    if _phase(challenge, now) != "finished":
-        # Already under way (a second press), or not over yet.
-        return _out(challenge, role, user)
-    other: Role = "guest" if role == "host" else "host"
-    this_round = (Challenge.id == challenge.id, Challenge.round == challenge.round)
-    asked = {f"{role}_rematch": True}
-    if not _here(challenge, other, now):
-        asked[f"{other}_rematch"] = False  # they asked and then left: they are asked again
-    await session.execute(update(Challenge).where(*this_round).values(asked))
-    # Both have asked: of two presses at the same moment, one starts it.
-    await session.execute(
-        update(Challenge)
-        .where(*this_round, Challenge.host_rematch.is_(True), Challenge.guest_rematch.is_(True))
-        .values(
-            round=Challenge.round + 1,
-            seed=secrets.randbits(32),
-            starts_at=now + COUNTDOWN,
-            expires_at=now + LIFETIME,
-            host_score=0,
-            host_done=False,
-            host_rematch=False,
-            guest_score=0,
-            guest_done=False,
-            guest_rematch=False,
+        .where(
+            Challenge.id == challenge.id,
+            Challenge.round == challenge.round,
+            Challenge.starts_at.is_(None) if first else Challenge.starts_at.is_not(None),
         )
+        .values(round=next_round, seed=secrets.randbits(32), starts_at=now + COUNTDOWN, expires_at=now + LIFETIME)
     )
+    if started.rowcount:
+        await session.execute(
+            update(ChallengePlayer)
+            .where(
+                ChallengePlayer.challenge_id == challenge.id,
+                or_(ChallengePlayer.seen_at > now - AWAY_AFTER, ChallengePlayer.id == me.id),
+            )
+            .values(round=next_round, score=0, done=False)
+        )
     await session.commit()
-    return _out(await _load(session, code), role, user)
+    return _out(await _load(session, code), me, user)
 
 
 @router.post("/{code}/sync", response_model=ChallengeOut)
@@ -342,32 +365,31 @@ async def sync_challenge(
     """Called over and over while the page is open: how things stand, and from a player
     also their score so far. Someone who is not playing only reads."""
     challenge = await _load(session, code)
-    role = _role(challenge, user, body.token)
-    if role is None:
+    me = _player(challenge, user, body.token)
+    if me is None:
         return _out(challenge, None, user)
 
     now = utcnow()
-    mine = Challenge.id == challenge.id
+    mine = ChallengePlayer.id == me.id
     changed = False
-    seen_at = getattr(challenge, f"{role}_seen_at")
-    if seen_at is None or now - seen_at >= SEEN_EVERY:
-        await session.execute(update(Challenge).where(mine).values({f"{role}_seen_at": now}))
+    if me.seen_at is None or now - me.seen_at >= SEEN_EVERY:
+        await session.execute(update(ChallengePlayer).where(mine).values(seen_at=now))
         changed = True
-    score, done = getattr(challenge, f"{role}_score"), getattr(challenge, f"{role}_done")
-    if _counting(challenge, now) and (body.score > score or (body.done and not done)):
+    in_this_game = body.round == challenge.round == me.round
+    if in_this_game and _counting(challenge, now) and (body.score > me.score or (body.done and not me.done)):
         # Written in one statement each, against the row as it is by then: another call of this
-        # player's (a second tab, a retry) or a rematch may have come between. A score only
-        # rises: a page reloaded in the middle of a game, or a tab nobody plays in, reports 0.
-        this_round = (mine, Challenge.round == body.round)
-        score_column = getattr(Challenge, f"{role}_score")
+        # player's (a second tab, a retry) or the next game's start may have come between. A score
+        # only rises: a page reloaded in the middle of a game, or a tab nobody plays in, reports 0.
+        this_round = (mine, ChallengePlayer.round == body.round)
         await session.execute(
-            update(Challenge).where(*this_round, score_column < body.score).values({f"{role}_score": body.score})
+            update(ChallengePlayer).where(*this_round, ChallengePlayer.score < body.score).values(score=body.score)
         )
         if body.done:
-            await session.execute(update(Challenge).where(*this_round).values({f"{role}_done": True}))
+            await session.execute(update(ChallengePlayer).where(*this_round).values(done=True))
         changed = True
     if changed:
         await session.commit()
-        # The other player may have written their half of the row meanwhile.
+        # Other players may have written their own rows meanwhile.
         challenge = await _load(session, code)
-    return _out(challenge, role, user)
+        me = _player(challenge, user, body.token) or me
+    return _out(challenge, me, user)
