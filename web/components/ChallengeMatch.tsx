@@ -54,8 +54,8 @@ type Props = {
 };
 
 /** A Versus game while it is played, from the countdown to the last second. The screen is the ordinary
- *  game's (components/Game.tsx) with, beside the player's own score, their place among the players and
- *  the one to measure against: the leader, or the runner-up for whoever leads. It cannot be restarted,
+ *  game's (components/Game.tsx) with, beside the player's own score, how they are doing: a mark against the best of the others, then
+ *  their place among many, or the one opponent's name and score. It cannot be restarted,
  *  and the clock does not stop for a page that is left or reloaded: coming back carries on. */
 export function ChallengeMatch({ seed, settings: latest, startAt, savedScore, others, onScore, onFinish }: Props) {
   // Every answer from the server brings an equal copy; the first is kept, so nothing starts over.
@@ -153,21 +153,23 @@ export function ChallengeMatch({ seed, settings: latest, startAt, savedScore, ot
               {hideScore ? "Hidden" : `Score ${view.score}`}
             </span>
           </HideToggle>
-          {/* The mark stands for the dot after the player's own score. Then their place, once there are more than
-              two to be placed among, and the rival. Hiding the score hides the rival's as well; the mark and the place stay. */}
+          {/* The mark stands for the dot after the player's own score: how they are doing against the best of
+              the others. After it, among many, only their place; against one opponent, that player's name and
+              score ("Opponent" without an account: "Player 2 5" reads as two figures). Hiding the score hides
+              the opponent's as well; the mark and the place stay. */}
           {rival && (
             <span className="flex min-w-0 items-center gap-2" data-testid="opponent">
               <StandingMark mine={view.score} theirs={rival.score} />
-              {of > 2 && (
+              {of > 2 ? (
+                <span data-testid="place">
+                  {ordinal(place)} of {of}
+                </span>
+              ) : (
                 <>
-                  <span data-testid="place">
-                    {ordinal(place)} <span className="max-[420px]:hidden">of {of}</span>
-                  </span>
-                  <span aria-hidden="true">·</span>
+                  <span className="max-w-40 truncate">{rival.user ? playerName(rival) : "Opponent"}</span>
+                  {!hideScore && <span className="min-w-[2ch]">{rival.score}</span>}
                 </>
               )}
-              <span className="max-w-40 truncate">{playerName(rival)}</span>
-              {!hideScore && <span className="min-w-[2ch]">{rival.score}</span>}
             </span>
           )}
         </span>

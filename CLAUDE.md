@@ -383,10 +383,12 @@ and the table still say "challenge".
   The browser makes its token and keeps it before joining, so a lost answer does not cost the player their place.
 - The screen is the ordinary game's, with, beside the player's own score and in
   place of the dot after it, a mark: a green triangle up (ahead), a yellow dot (within one problem), a red
-  triangle down (behind), in `--ahead`, `--even` and `--danger`. It measures against the rival,
-  whose name and score follow: the leader, or the runner-up for whoever leads (`race`). With
-  more than two players the place comes between them ("3rd of 12"; "3rd" on a narrow phone).
-  Hiding the score hides the rival's too and leaves the mark and the place. No restart, and classic mode does not apply.
+  triangle down (behind), in `--ahead`, `--even` and `--danger`. It measures against the best of
+  the others: the leader, or the runner-up for whoever leads (`race`). With more than two
+  players only the place follows it ("3rd of 12"): nobody else's name or score, which read as a
+  second score of the player's own. With two, the opponent's name and score follow instead; one
+  without an account is "Opponent" there, since "Player 2 5" reads as two figures.
+  Hiding the score hides the opponent's too and leaves the mark and the place. No restart, and classic mode does not apply.
 - `zetamaxx.challenge` keeps the last challenge's settings for the next one, apart from the
   player's own game settings.
 
