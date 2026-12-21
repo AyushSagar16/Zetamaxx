@@ -401,12 +401,12 @@ html[data-account] .account-wait-guest,
 /* The room the header has for a player's name: the window less everything else in the row (the
    site's name too, above 500px; see Header.tsx). On the narrowest screens the name is left out. */
 :root {
-  --account-name-room: calc(100vw - 390px);
+  --account-name-room: calc(100vw - 414px);
 }
 
 @media (width < 500px) {
   :root {
-    --account-name-room: calc(100vw - 298px);
+    --account-name-room: calc(100vw - 322px);
   }
 }
 

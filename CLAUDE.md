@@ -665,7 +665,7 @@ accent, on no tile. The drawing is written out in four places that must agree:
   scores of their last ranked games as a line, and their record, recent average and streak. An
   invite's has the group's letter, name, size, streak and record: no member, and nobody as the
   sender, since the link does not say who sent it. A Versus game's (`versusCard`) has the host's picture and username
-  across from an empty seat marked "You" (a plain figure and "You've been challenged" for a host
+  across from an empty seat marked "You" (a plain figure and "You're invited" for a host
   without an account). It and the words beside it leave the settings out: the host can change those
   under the same link, and a chat keeps the card it first fetched. A saved game's has the player's
   picture, username and kind of game, the score set large, and the median and fastest times. An address that names nobody gets the site's
