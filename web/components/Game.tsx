@@ -519,9 +519,11 @@ export function Game() {
 
       {/* The Start screen's heading, the problem and the final score share one line, a fixed share of
           the way down the screen, so each appears exactly where the one before it was. Everything else hangs above or below that
-          line; both of those areas have a fixed size, and what is in them never moves it. */}
+          line; both of those areas have a fixed share of the room, and what is in them does not move it
+          while it fits. Where it does not (a phone's Start screen or results), the area grows to
+          hold it and the page scrolls: it must never run on under the footer, so no `min-h-0` here. */}
       <section className="flex flex-1 flex-col items-center pt-8" aria-label={view.phase === "finished" ? "Results" : undefined}>
-        <div className="flex min-h-0 flex-[1.4] basis-0 flex-col justify-end pb-2">
+        <div className="flex flex-[1.4] basis-0 flex-col justify-end pb-2">
           {ready && <StartMode settings={settings} />}
           {view.phase === "finished" && (
             <div className="fade-in">
@@ -546,7 +548,7 @@ export function Game() {
           )}
         </div>
 
-        <div className="flex min-h-0 w-full flex-[5] basis-0 flex-col items-center">
+        <div className="flex w-full flex-[5] basis-0 flex-col items-center">
           {ready ? (
             <div className="w-full max-w-xl pb-10 pt-2">
               <StartDetails
