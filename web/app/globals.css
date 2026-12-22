@@ -270,6 +270,38 @@
   }
 }
 
+/* The game's page: the area over the line that the Start screen's heading, the problem and
+   the final score share (components/Game.tsx). It takes 1.4 parts of the room to the area
+   below's 5, and this is that share worked out from the window alone, as its least height:
+   so when what is below is taller than its own share, the page grows downwards and the line
+   stays where it is during a game.
+
+   The window less everything else in the column: the header (57px with its rule), the game's
+   top bar (36px), the section's padding (32px), the line itself and the footer, which is in
+   the column only where there is no pointer to hover with (see below). The 8px are the
+   area's own bottom padding, which a flex item keeps before the room is shared out. Change
+   these with whatever they measure, or the line moves between the Start screen and a game. */
+:root {
+  --game-line: 4rem;
+  --game-foot: var(--footer-h);
+}
+
+@media (min-width: 40rem) {
+  :root {
+    --game-line: 5rem;
+  }
+}
+
+@media (hover: hover) {
+  :root {
+    --game-foot: 0px;
+  }
+}
+
+.game-above {
+  min-height: calc((100svh - 125px - var(--game-line) - var(--game-foot) - 8px) * 1.4 / 6.4 + 8px);
+}
+
 /* The footer on the game's page (the game sets data-game on <html> while it is up, and a
    script in <head> does so before the first paint when the page is opened directly). Nothing
    but the game belongs on that screen, so the footer waits under the bottom edge until that

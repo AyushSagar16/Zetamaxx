@@ -701,6 +701,10 @@ or "Custom game" chip, the length on the problem's line, a line on how play goes
 sign-in prompt for a guest; for custom settings, that they set no record). That screen is seen once per visit: after it, Escape or Restart starts a
 fresh game at once and Enter on the results plays again. Leaving the page mid-game and coming back
 shows Start again. The settings window never starts a game from the Start screen, saved or not.
+The Start screen's heading, the problem and the final score share one line, at the same height
+in all three: the area over it is sized from the window (`.game-above` in `globals.css`, whose
+numbers are the header's, the top bar's and the footer's heights), so on a phone, where the Start
+screen and the results are taller than the window, the page scrolls and the line stays put.
 Classic mode's Start screen is the end screen's band with a "Start" link at the problem's size
 over a 14px line: the length, the kind of game, and a "change settings" link.
 
