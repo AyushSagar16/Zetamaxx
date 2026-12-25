@@ -224,17 +224,6 @@
   }
 }
 
-/* The answer field is a search field only to keep password managers off it (see Game.tsx).
-   It must not look like one: no rounded box, and no clear button, which would also push the
-   centred digits aside. */
-input[data-answer] {
-  appearance: none;
-}
-
-input[data-answer]::-webkit-search-cancel-button {
-  display: none;
-}
-
 /* Numbers that change must not shift their neighbours: the text face, with digits of one width. */
 .nums {
   font-variant-numeric: tabular-nums;

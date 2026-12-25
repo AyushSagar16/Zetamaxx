@@ -91,18 +91,8 @@ export function TrainingSession({ engine, onFinish }: { engine: TrainingEngine; 
               });
             }}
             autoFocus
-            // A search field, because password managers (iCloud Passwords) can take a lone numeric text
-            // field for a sign-in, whatever autoComplete says. The role keeps it an ordinary field to
-            // screen readers, and globals.css takes off the browser's search styling.
-            type="search"
-            role="textbox"
-            name="answer-search"
-            data-answer
-            data-1p-ignore
-            data-lpignore="true"
-            data-bwignore
             inputMode="numeric"
-            pattern="[0-9]*"
+            // No digits-only `pattern`: iCloud Passwords takes a field with one for a one-time code.
             autoComplete="off"
             autoCorrect="off"
             spellCheck={false}
